@@ -8,7 +8,7 @@ license = "GPL-3.0-only"
 authors = [{ name = "Makhlwf" }]
 dependencies = [
     "beautifulsoup4==4.15.0",
-    "httpx==0.28.1",
+    "httpx==0.29.0",
     "prismatoid>=0.17.3",
     "py-yt-search==0.8.2",
     "pyperclip==1.11.0",
