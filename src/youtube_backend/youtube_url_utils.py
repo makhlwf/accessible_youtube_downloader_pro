@@ -124,3 +124,33 @@ def get_video_id(value):
     else:
         return None
     return candidate if re.fullmatch(r"[A-Za-z0-9_-]{11}", candidate) else None
+
+
+def get_channel_url(value):
+    """Return the base YouTube channel URL for a handle, ID or legacy URL."""
+    url = _normalise_url_candidate(value)
+    if re.fullmatch(r"UC[A-Za-z0-9_-]{22}", url):
+        return f"https://www.youtube.com/channel/{url}"
+    if url.startswith(("/", "@")):
+        url = f"https://www.youtube.com/{url.lstrip('/')}"
+    try:
+        parsed = urlparse(url)
+        host = parsed.hostname or ""
+    except ValueError:
+        return ""
+    if parsed.scheme not in ("http", "https") or not (
+        host == "youtube.com" or host.endswith(".youtube.com")
+    ):
+        return ""
+
+    parts = parsed.path.strip("/").split("/")
+    if parts[0].startswith("@") and len(parts[0]) > 1:
+        return f"https://www.youtube.com/{parts[0]}"
+    if (
+        len(parts) >= 2
+        and parts[0] in {"channel", "user", "c"}
+        and parts[1]
+        and unquote(parts[1]) not in {".", ".."}
+    ):
+        return f"https://www.youtube.com/{parts[0]}/{parts[1]}"
+    return ""

@@ -10,6 +10,7 @@ from app_runtime.async_utils import submit_async
 from app_state.database import DownloadQueue, Favorite, QueuedDownload
 from app_state.settings_handler import config_get
 from gui.activity_dialog import LoadingDialog
+from gui.channel_actions import ChannelActions
 from gui.channel_dialog import ChannelDialog
 from gui.download_progress import DownloadProgress
 from gui.playlist_dialog import PlaylistDialog
@@ -33,6 +34,7 @@ class YoutubeBrowser(wx.Frame):
         wx.Frame.__init__(self, parent=parent, title=parent.Title)
         self.favorites = Favorite()
         self.scraper = Scraper(owner=self)
+        self.channel_actions = ChannelActions(self)
         self.search = None
         self._closing = False
         self._request_generation = 0
@@ -91,14 +93,6 @@ class YoutubeBrowser(wx.Frame):
         sizer.Add(sizer2, 0, wx.EXPAND)
 
         self.panel.SetSizer(sizer)
-
-        results_shortcuts = wx.AcceleratorTable(
-            [
-                (wx.ACCEL_NORMAL, wx.WXK_RETURN, 1001),
-                (wx.ACCEL_CTRL, wx.WXK_RETURN, 1002),
-            ]
-        )
-        self.searchResults.SetAcceleratorTable(results_shortcuts)
 
     def _setup_menus(self):
         menuBar = wx.MenuBar()
@@ -159,11 +153,32 @@ class YoutubeBrowser(wx.Frame):
         openChannelInBrowserItem = openChannelMenu.Append(-1, _("فتح في المتصفح"))
         self.openChannelInBrowserId = openChannelInBrowserItem.GetId()
         self.contextMenu.AppendSubMenu(openChannelMenu, _("الانتقال إلى القناة"))
+        self.subscribeChannelId = self.contextMenu.Append(
+            -1, _("Subscribe to Channel\tCtrl+Shift+A")
+        ).GetId()
+        self.playLiveBroadcastId = self.contextMenu.Append(
+            -1, _("Play Live Broadcast\tCtrl+Shift+J")
+        ).GetId()
         self.downloadChannelId = self.contextMenu.Append(-1, _("تنزيل القناة")).GetId()
         self.copyItemId = self.contextMenu.Append(-1, _("نسخ رابط المقطع")).GetId()
         self.browserItemId = self.contextMenu.Append(
             -1, _("الفتح من خلال متصفح الإنترنت")
         ).GetId()
+
+        self.searchResults.SetAcceleratorTable(
+            wx.AcceleratorTable(
+                [
+                    (wx.ACCEL_NORMAL, wx.WXK_RETURN, 1001),
+                    (wx.ACCEL_CTRL, wx.WXK_RETURN, 1002),
+                    (wx.ACCEL_CTRL | wx.ACCEL_SHIFT, ord("A"), self.subscribeChannelId),
+                    (
+                        wx.ACCEL_CTRL | wx.ACCEL_SHIFT,
+                        ord("J"),
+                        self.playLiveBroadcastId,
+                    ),
+                ]
+            )
+        )
 
     def _bind_events(self):
         self.Bind(wx.EVT_MENU, self.onSettings, id=self.settingsItemId)
@@ -220,6 +235,8 @@ class YoutubeBrowser(wx.Frame):
             wx.EVT_MENU, self.onOpenChannelInBrowser, id=self.openChannelInBrowserId
         )
         self.Bind(wx.EVT_MENU, self.onDownloadChannel, id=self.downloadChannelId)
+        self.Bind(wx.EVT_MENU, self.on_subscribe_to_channel, id=self.subscribeChannelId)
+        self.Bind(wx.EVT_MENU, self.on_play_live_broadcast, id=self.playLiveBroadcastId)
         self.Bind(wx.EVT_MENU, self.onOpenInBrowser, id=self.browserItemId)
 
         self.Bind(wx.EVT_CHAR_HOOK, self.onHook)
@@ -502,6 +519,25 @@ class YoutubeBrowser(wx.Frame):
         else:
             event.Skip()
 
+    def _selected_channel(self):
+        index = self.searchResults.Selection
+        if self.search is not None and index != wx.NOT_FOUND:
+            return self.search.get_channel(index) or {}
+        return {}
+
+    def on_subscribe_to_channel(self, event):
+        self.channel_actions.subscribe(self._selected_channel())
+
+    def on_play_live_broadcast(self, event):
+        search = self.search
+        index = self.searchResults.Selection
+        self.channel_actions.play_live(
+            self._selected_channel(),
+            is_current=lambda: (
+                self.search is search and self.searchResults.Selection == index
+            ),
+        )
+
     def onOpenChannel(self, event):
         n = self.searchResults.Selection
         if n != wx.NOT_FOUND:
@@ -708,14 +744,12 @@ class YoutubeBrowser(wx.Frame):
         self.downloadButton.Enabled = enable
 
     def toggleChannelActions(self):
-        n = self.searchResults.Selection
-        channel_url = ""
-        if n != wx.NOT_FOUND:
-            channel_url = self.search.get_channel(n).get("url")
-        enabled = bool(channel_url)
+        enabled = bool(self._selected_channel().get("url"))
         self.contextMenu.Enable(self.openChannelInAppId, enabled)
         self.contextMenu.Enable(self.openChannelInBrowserId, enabled)
         self.contextMenu.Enable(self.downloadChannelId, enabled)
+        self.contextMenu.Enable(self.subscribeChannelId, enabled)
+        self.contextMenu.Enable(self.playLiveBroadcastId, enabled)
 
     def togglePlay(self):
         n = self.searchResults.Selection

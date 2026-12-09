@@ -246,6 +246,8 @@ Common shortcuts in result lists:
 - Ctrl + F: search again.
 - Ctrl + D: direct download.
 - Ctrl + L: copy the selected link.
+- Ctrl + Shift + A subscribes to the selected result's channel.
+- Ctrl + Shift + J plays the current live broadcast from that channel.
 - Backspace: return to the main window.
 - Application key or Shift + F10: open the context menu.
 
@@ -256,6 +258,8 @@ The context menu can contain:
 - Download, with Video, Audio M4A, and Audio MP3 choices.
 - Direct Download.
 - Go to Channel, with Open in App and Open in Browser choices.
+- Subscribe to Channel.
+- Play Live Broadcast.
 - Download Channel.
 - Copy Link.
 - Open in Web Browser.
@@ -286,6 +290,8 @@ Channel browsing
 Channel pages open inside HexPlayer and include tabs such as Home, Videos, Shorts, Live, Playlists, Community, Channels, and About.
 
 Use the tab control to move between channel sections. Use the Load More button when more items are available. Video items can be played or downloaded. Playlist and channel items open the related view. The About tab shows informational rows and is not playable.
+
+Use Subscribe to Channel (Ctrl + Shift + A) or Play Live Broadcast (Ctrl + Shift + J) for the channel you have open. Subscribing requires signed-in YouTube cookies, which you can import in Settings. Play Live Broadcast opens the current stream in HexPlayer when the channel is live.
 
 Download from Link
 
@@ -373,6 +379,8 @@ Player menu items include:
 - Copy Link, Ctrl + L.
 - Open in Web Browser, Ctrl + B.
 - Go to Channel, Ctrl + Shift + C.
+- Subscribe to Channel, Ctrl + Shift + A.
+- Play Live Broadcast, Ctrl + Shift + J.
 - Settings, Alt + S.
 
 Description dialog
@@ -421,6 +429,8 @@ Player keyboard shortcuts
 - Ctrl + L: copy link.
 - Ctrl + B: open in web browser.
 - Ctrl + Shift + C: go to channel.
+- Ctrl + Shift + A subscribes to the playing video's channel.
+- Ctrl + Shift + J switches to the current live broadcast from that channel.
 - Alt + S: settings.
 - Escape: close the player and return to the previous window.
 

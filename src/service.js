@@ -711,6 +711,46 @@ async function handleLikeInteraction(params) {
     return { success: true };
 }
 
+async function handleSubscribeToChannel(params) {
+    if (!params.ytClient && !params.cookiesPath) {
+        return { success: false, error: 'auth_required' };
+    }
+    const yt = params.ytClient || await getYT(params.cookiesPath, params.location);
+    if (!yt.session.logged_in) {
+        return { success: false, error: 'auth_required' };
+    }
+
+    const { channelUrl } = params;
+    if (typeof channelUrl !== 'string' || !channelUrl.startsWith('https://www.youtube.com/')) {
+        throw new Error('Invalid channel URL');
+    }
+    let channelId = channelUrl.match(/^https:\/\/www\.youtube\.com\/channel\/(UC[\w-]{22})$/)?.[1];
+    if (!channelId) {
+        const endpoint = await yt.resolveURL(channelUrl);
+        channelId = endpoint?.payload?.browseId;
+        if (!/^UC[\w-]{22}$/.test(channelId || '')) {
+            throw new Error('Could not resolve YouTube channel');
+        }
+    }
+
+    let response;
+    try {
+        response = await yt.interact.subscribe(channelId);
+    } catch (error) {
+        if (error.message?.endsWith('status code 401')) {
+            return { success: false, error: 'auth_required' };
+        }
+        throw error;
+    }
+    if (response?.status_code === 401 || response?.data?.error?.status === 'UNAUTHENTICATED') {
+        return { success: false, error: 'auth_required' };
+    }
+    if (!response?.success || response.data?.error) {
+        throw new Error('YouTube did not confirm the subscription');
+    }
+    return { success: true };
+}
+
 async function handleGetVideoLikes(params) {
     const yt = await getYT(params.cookiesPath, params.location);
     const { videoId } = params;
@@ -1430,6 +1470,8 @@ async function main() {
                 result = await handleUpdateWatchHistory(params);
             } else if (command === 'like_video') {
                 result = await handleLikeInteraction(params);
+            } else if (command === 'subscribe_to_channel') {
+                result = await handleSubscribeToChannel(params);
             } else if (command === 'get_video_likes') {
                 result = await handleGetVideoLikes(params);
             } else if (command === 'get_video_chapters') {
@@ -1474,6 +1516,7 @@ export {
     handleLikeComment,
     handleLikeInteraction,
     handleReplyComment,
+    handleSubscribeToChannel,
     handleUpdateWatchHistory,
     normalizeChapter,
     normalizeComment,

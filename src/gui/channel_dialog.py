@@ -8,6 +8,7 @@ import application
 import utils
 from app_state.settings_handler import config_get
 from gui.activity_dialog import LoadingDialog
+from gui.channel_actions import ChannelActions
 from gui.download_progress import DownloadProgress
 from gui.quality_selection import QualitySelectionDialog
 from gui.theme_handler import apply_theme
@@ -27,10 +28,11 @@ class ChannelDialog(wx.Dialog):
         self.current_result = None
         self.scraper = Scraper(owner=self)
         self.item_boxes = {}
+        self.channel_actions = ChannelActions(self)
 
         self.CenterOnParent()
         self.Maximize(True)
-        panel = wx.Panel(self)
+        panel = wx.Panel(self, style=wx.TAB_TRAVERSAL)
 
         self.tabNotebook = wx.Notebook(panel, -1)
         for tab, label in CHANNEL_TABS:
@@ -48,6 +50,10 @@ class ChannelDialog(wx.Dialog):
 
         self.loadMoreButton = wx.Button(panel, -1, _("تحميل المزيد"))
         self.loadMoreButton.Enabled = False
+        subscribe_button = wx.Button(
+            panel, label=_("Subscribe to Channel (Ctrl+Shift+A)")
+        )
+        live_button = wx.Button(panel, label=_("Play Live Broadcast (Ctrl+Shift+J)"))
         self.playButton = wx.Button(panel, -1, _("تشغيل"), name="control")
         self.downloadButton = wx.Button(panel, -1, _("تنزيل"), name="control")
         backButton = wx.Button(panel, -1, _("رجوع"), name="control")
@@ -62,11 +68,29 @@ class ChannelDialog(wx.Dialog):
         sizer = wx.BoxSizer(wx.VERTICAL)
         sizer.Add(self.tabNotebook, 1, wx.EXPAND | wx.ALL, 5)
         sizer.Add(self.loadMoreButton, 0, wx.ALIGN_CENTER | wx.ALL, 5)
+        channel_controls = wx.BoxSizer(wx.HORIZONTAL)
+        channel_controls.Add(subscribe_button, 1, wx.ALL, 5)
+        channel_controls.Add(live_button, 1, wx.ALL, 5)
+        sizer.Add(channel_controls, 0, wx.EXPAND)
         sizer.Add(controlSizer, 0, wx.EXPAND)
         panel.SetSizer(sizer)
 
         self.tabNotebook.Bind(wx.EVT_NOTEBOOK_PAGE_CHANGED, self.onTabChanged)
         self.loadMoreButton.Bind(wx.EVT_BUTTON, self.onLoadMore)
+        subscribe_button.Bind(wx.EVT_BUTTON, self.on_subscribe_to_channel)
+        live_button.Bind(wx.EVT_BUTTON, self.on_play_live_broadcast)
+        subscribe_id = subscribe_button.GetId()
+        live_id = live_button.GetId()
+        self.SetAcceleratorTable(
+            wx.AcceleratorTable(
+                [
+                    (wx.ACCEL_CTRL | wx.ACCEL_SHIFT, ord("A"), subscribe_id),
+                    (wx.ACCEL_CTRL | wx.ACCEL_SHIFT, ord("J"), live_id),
+                ]
+            )
+        )
+        self.Bind(wx.EVT_MENU, self.on_subscribe_to_channel, id=subscribe_id)
+        self.Bind(wx.EVT_MENU, self.on_play_live_broadcast, id=live_id)
         self.playButton.Bind(wx.EVT_BUTTON, lambda event: self.playAudio())
         self.downloadButton.Bind(wx.EVT_BUTTON, self.onDownload)
         backButton.Bind(wx.EVT_BUTTON, lambda event: self.back())
@@ -79,6 +103,12 @@ class ChannelDialog(wx.Dialog):
             return
         self.Parent.Hide()
         self.Show()
+
+    def on_subscribe_to_channel(self, event):
+        self.channel_actions.subscribe({"url": self.url, "name": self.title})
+
+    def on_play_live_broadcast(self, event):
+        self.channel_actions.play_live({"url": self.url, "name": self.title})
 
     def _default_tab_selection(self):
         for index, (tab, _label) in enumerate(CHANNEL_TABS):

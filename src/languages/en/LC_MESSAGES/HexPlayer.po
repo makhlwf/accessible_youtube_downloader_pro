@@ -17,6 +17,81 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.18.0\n"
 
+#: src/gui/channel_actions.py
+msgid "The channel link is unavailable."
+msgstr "The channel link is unavailable."
+
+#: src/gui/channel_actions.py
+msgid "A channel subscription is already in progress."
+msgstr "A channel subscription is already in progress."
+
+#: src/gui/channel_actions.py
+msgid "Subscribe to Channel"
+msgstr "Subscribe to Channel"
+
+#: src/gui/channel_actions.py
+#, python-brace-format
+msgid "Subscribing to {channel}..."
+msgstr "Subscribing to {channel}..."
+
+#: src/gui/channel_actions.py
+#, python-brace-format
+msgid "Subscribed to {channel}."
+msgstr "Subscribed to {channel}."
+
+#: src/gui/channel_actions.py
+#, python-brace-format
+msgid "Couldn't subscribe to {channel}. Please try again."
+msgstr "Couldn't subscribe to {channel}. Please try again."
+
+#: src/gui/channel_actions.py
+msgid "Import signed-in YouTube cookies in Settings to subscribe to channels."
+msgstr "Import signed-in YouTube cookies in Settings to subscribe to channels."
+
+#: src/gui/channel_actions.py
+#, python-brace-format
+msgid "Checking for a live broadcast from {channel}..."
+msgstr "Checking for a live broadcast from {channel}..."
+
+#: src/gui/channel_actions.py
+#, python-brace-format
+msgid "Couldn't check for a live broadcast from {channel}."
+msgstr "Couldn't check for a live broadcast from {channel}."
+
+#: src/gui/channel_actions.py
+#, python-brace-format
+msgid "{channel} isn't live right now."
+msgstr "{channel} isn't live right now."
+
+#: src/gui/channel_actions.py
+msgid "Live Broadcast"
+msgstr "Live Broadcast"
+
+#: src/gui/channel_actions.py
+#, python-brace-format
+msgid "Opening live broadcast {title}."
+msgstr "Opening live broadcast {title}."
+
+#: src/gui/channel_dialog.py
+msgid "Subscribe to Channel (Ctrl+Shift+A)"
+msgstr "Subscribe to Channel (Ctrl+Shift+A)"
+
+#: src/gui/channel_dialog.py
+msgid "Play Live Broadcast (Ctrl+Shift+J)"
+msgstr "Play Live Broadcast (Ctrl+Shift+J)"
+
+#: src/media_player/media_gui.py src/youtube_browser/browser.py
+msgid "Subscribe to Channel\tCtrl+Shift+A"
+msgstr "Subscribe to Channel\tCtrl+Shift+A"
+
+#: src/media_player/media_gui.py src/youtube_browser/browser.py
+msgid "Play Live Broadcast\tCtrl+Shift+J"
+msgstr "Play Live Broadcast\tCtrl+Shift+J"
+
+#: src/media_player/media_gui.py
+msgid "This live broadcast is already playing."
+msgstr "This live broadcast is already playing."
+
 #: src/accessible_youtube_downloader_pro.py:351
 msgid ""
 "اضغط على مفتاح القوائم alt للوصول إلى خيارات البرنامج, أو تنقل بزر التاب "

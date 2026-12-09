@@ -806,14 +806,16 @@ class MpvMediaPlayer:
             if self._state != State.Opening:
                 self._state = State.Playing
 
-    def pause(self) -> None:
+    def pause(self, paused: bool | None = None) -> None:
         with self._lock:
-            paused = self._get_property_flag("pause")
             if paused is None:
-                return
-            self._set_property_flag("pause", not paused)
+                current_pause = self._get_property_flag("pause")
+                if current_pause is None:
+                    return
+                paused = not current_pause
+            self._set_property_flag("pause", paused)
             if self._loaded:
-                self._state = State.Playing if paused else State.Paused
+                self._state = State.Paused if paused else State.Playing
 
     def stop(self) -> None:
         with self._lock:

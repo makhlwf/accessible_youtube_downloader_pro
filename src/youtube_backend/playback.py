@@ -21,6 +21,7 @@ from youtube_backend.deno_service import deno_service
 from youtube_backend.mixes import resolve_mix_seed_url
 from youtube_backend.region import get_windows_region
 from youtube_backend.subtitles import _normalize_subtitle_tracks, _parse_subtitle_cues
+from youtube_backend.youtube_url_utils import get_video_id
 from youtube_backend.ytdlp_runtime import (
     PLAYER_OPTS,
     get_configured_player_clients,
@@ -329,6 +330,60 @@ def get_playable_stream(url, audio_mode=False):
         return None
     finally:
         _finish_stream_extraction(url_full, event)
+
+
+def _is_live_broadcast(info):
+    return info.get("live_status") == "is_live" or (
+        info.get("live_status") is None and info.get("is_live") is True
+    )
+
+
+def get_channel_live_stream(channel_url, audio_mode=False):
+    """Resolve the channel's current broadcast without caching its /live URL."""
+    from yt_dlp.utils import DownloadError, UserNotLive
+
+    cookies_path = config_get("cookiespath")
+    try:
+        with get_ydl_instance(cookies_path=cookies_path) as ydl:
+            # Most /live URLs redirect to a video. A few channels have a live
+            # tab instead. Inspect its metadata before opening any video.
+            ydl.params.update(
+                extract_flat="in_playlist", playlistend=30, ignore_no_formats_error=True
+            )
+            info = ydl.extract_info(f"{channel_url}/live", download=False)
+            if isinstance(info, dict) and info.get("_type") == "playlist":
+                video_id = next(
+                    (
+                        video_id
+                        for entry in info.get("entries") or []
+                        if entry
+                        and _is_live_broadcast(entry)
+                        and (video_id := get_video_id(entry.get("id")))
+                    ),
+                    None,
+                )
+                if not video_id:
+                    return None
+                info = ydl.extract_info(
+                    f"https://www.youtube.com/watch?v={video_id}", download=False
+                )
+    except UserNotLive:
+        return None
+    except DownloadError as error:
+        if error.exc_info and isinstance(error.exc_info[1], UserNotLive):
+            return None
+        raise
+
+    if not isinstance(info, dict):
+        raise TypeError("YouTube did not return broadcast metadata")
+    if not _is_live_broadcast(info):
+        return None
+    video_id = get_video_id(info.get("id"))
+    stream = _stream_from_info(info, audio_mode=audio_mode)
+    if not video_id or not stream:
+        raise RuntimeError("YouTube did not return a playable live broadcast")
+    stream.webpage_url = f"https://www.youtube.com/watch?v={video_id}"
+    return stream
 
 
 def get_media_info(url):

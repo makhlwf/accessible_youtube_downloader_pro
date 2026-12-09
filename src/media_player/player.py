@@ -21,21 +21,28 @@ class Player:
         self.filename = filename
         self.hwnd = hwnd
         self.media = MpvMediaPlayer(hwnd=self.hwnd or None, end_callback=self.onEnd)
-        if config_get("eq_enabled"):
-            self.eq = EqualizerService()
-            self.eq.load_settings()
-            self.eq.apply_to_player(self.media)
-        self.apply_saved_audio_output_device()
-        self.set_media(self.filename, options)
-        self.volume = int(config_get("volume"))
-        self.media.audio_set_volume(self.volume)
-        self.media.play()
+        try:
+            if config_get("eq_enabled"):
+                self.eq = EqualizerService()
+                self.eq.load_settings()
+                self.eq.apply_to_player(self.media)
+            self.apply_saved_audio_output_device()
+            self.set_media(self.filename, options)
+            self.volume = int(config_get("volume"))
+            self.media.audio_set_volume(self.volume)
+            self.media.play()
+        except Exception:
+            self.close()
+            raise
 
     def onEnd(self, event):
         wx.CallAfter(self._on_playback_ended, event.media)
 
     def _on_playback_ended(self, ended_media):
         if self._closing or ended_media is not self.media.get_media():
+            return
+        defer = getattr(self.window, "defer_playback_update", None)
+        if defer is not None and defer(self._on_playback_ended, ended_media) is True:
             return
         state = self.media.get_state()
         if state == State.Ended:

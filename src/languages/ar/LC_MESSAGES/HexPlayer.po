@@ -19,6 +19,81 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.18.0\n"
 
+#: src/gui/channel_actions.py
+msgid "The channel link is unavailable."
+msgstr "رابط القناة غير متوفر."
+
+#: src/gui/channel_actions.py
+msgid "A channel subscription is already in progress."
+msgstr "هناك عملية اشتراك في قناة قيد التنفيذ."
+
+#: src/gui/channel_actions.py
+msgid "Subscribe to Channel"
+msgstr "الاشتراك في القناة"
+
+#: src/gui/channel_actions.py
+#, python-brace-format
+msgid "Subscribing to {channel}..."
+msgstr "جارٍ الاشتراك في قناة {channel}..."
+
+#: src/gui/channel_actions.py
+#, python-brace-format
+msgid "Subscribed to {channel}."
+msgstr "تم الاشتراك في قناة {channel}."
+
+#: src/gui/channel_actions.py
+#, python-brace-format
+msgid "Couldn't subscribe to {channel}. Please try again."
+msgstr "تعذر الاشتراك في قناة {channel}. حاول مرة أخرى."
+
+#: src/gui/channel_actions.py
+msgid "Import signed-in YouTube cookies in Settings to subscribe to channels."
+msgstr "استورد من الإعدادات ملف كوكيز لجلسة مسجلة الدخول إلى يوتيوب للاشتراك في القنوات."
+
+#: src/gui/channel_actions.py
+#, python-brace-format
+msgid "Checking for a live broadcast from {channel}..."
+msgstr "جارٍ التحقق من وجود بث مباشر لقناة {channel}..."
+
+#: src/gui/channel_actions.py
+#, python-brace-format
+msgid "Couldn't check for a live broadcast from {channel}."
+msgstr "تعذر التحقق من وجود بث مباشر لقناة {channel}."
+
+#: src/gui/channel_actions.py
+#, python-brace-format
+msgid "{channel} isn't live right now."
+msgstr "قناة {channel} ليست على الهواء الآن."
+
+#: src/gui/channel_actions.py
+msgid "Live Broadcast"
+msgstr "بث مباشر"
+
+#: src/gui/channel_actions.py
+#, python-brace-format
+msgid "Opening live broadcast {title}."
+msgstr "جارٍ فتح البث المباشر {title}."
+
+#: src/gui/channel_dialog.py
+msgid "Subscribe to Channel (Ctrl+Shift+A)"
+msgstr "الاشتراك في القناة (Ctrl+Shift+A)"
+
+#: src/gui/channel_dialog.py
+msgid "Play Live Broadcast (Ctrl+Shift+J)"
+msgstr "تشغيل البث المباشر (Ctrl+Shift+J)"
+
+#: src/media_player/media_gui.py src/youtube_browser/browser.py
+msgid "Subscribe to Channel\tCtrl+Shift+A"
+msgstr "الاشتراك في القناة\tCtrl+Shift+A"
+
+#: src/media_player/media_gui.py src/youtube_browser/browser.py
+msgid "Play Live Broadcast\tCtrl+Shift+J"
+msgstr "تشغيل البث المباشر\tCtrl+Shift+J"
+
+#: src/media_player/media_gui.py
+msgid "This live broadcast is already playing."
+msgstr "هذا البث المباشر قيد التشغيل بالفعل."
+
 #: src/gui/settings_dialog.py
 msgid "Use aria2c to speed up supported downloads"
 msgstr "استخدام aria2c لتسريع التنزيلات المدعومة"

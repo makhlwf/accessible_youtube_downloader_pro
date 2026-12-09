@@ -10,6 +10,12 @@ import utils
 from app_state.database import Continue
 from app_state.settings_handler import config_get, config_set
 from gui.activity_dialog import LoadingDialog
+from gui.channel_actions import (
+    ChannelActions,
+    focused_control_in,
+    open_live_player,
+    restore_focus_in,
+)
 from gui.comments_dialog import CommentsDialog
 from gui.custom_controls import CustomButton
 from gui.description import DescriptionDialog
@@ -32,6 +38,7 @@ from media_player.suggestions_service import SuggestionsService
 from media_player.timecodes import format_timecode, parse_timecode
 from speech_client import speak
 from utils import get_playable_stream
+from youtube_backend.youtube_url_utils import get_video_id
 
 logger = logging.getLogger(__name__)
 
@@ -71,8 +78,13 @@ class MediaGui(wx.Frame):
         mix_playlist_id=None,
         playlist_mode=False,
         start_index=None,
+        return_focus=None,
+        replacing=None,
     ):
         wx.Frame.__init__(self, parent, title=f"{title} - {application.name}")
+        self._return_focus = return_focus or focused_control_in(parent)
+        self._suspended_player = None
+        self._deferred_playback_updates = None
         self.title = title
         self.is_live = not can_download
         self.can_download = can_download
@@ -111,6 +123,7 @@ class MediaGui(wx.Frame):
         self.extracting_description = False
         self.url = url
         self.current_channel = self._resolve_channel(stream, url)
+        self.channel_actions = ChannelActions(self)
         self.rating = None
         self._rating_revision = 0
         self.rating_request_pending = False
@@ -259,6 +272,10 @@ class MediaGui(wx.Frame):
         copyItem = trackOptions.Append(-1, _("نسخ رابط المقطع\tctrl+l"))
         browserItem = trackOptions.Append(-1, _("الفتح من خلال متصفح الإنترنت\tctrl+b"))
         channelItem = trackOptions.Append(-1, _("الانتقال إلى القناة\tctrl+shift+c"))
+        subscribeItem = trackOptions.Append(-1, _("Subscribe to Channel\tCtrl+Shift+A"))
+        liveBroadcastItem = trackOptions.Append(
+            -1, _("Play Live Broadcast\tCtrl+Shift+J")
+        )
         settingsItem = trackOptions.Append(-1, _("الإعدادات...\talt+s"))
         self.trackOptionsMenu = trackOptions
         hotKeys = wx.AcceleratorTable(
@@ -273,6 +290,8 @@ class MediaGui(wx.Frame):
                 (wx.ACCEL_CTRL, ord("L"), copyItem.GetId()),
                 (wx.ACCEL_CTRL, ord("B"), browserItem.GetId()),
                 (wx.ACCEL_CTRL | wx.ACCEL_SHIFT, ord("C"), channelItem.GetId()),
+                (wx.ACCEL_CTRL | wx.ACCEL_SHIFT, ord("A"), subscribeItem.GetId()),
+                (wx.ACCEL_CTRL | wx.ACCEL_SHIFT, ord("J"), liveBroadcastItem.GetId()),
                 (wx.ACCEL_ALT, ord("S"), settingsItem.GetId()),
                 (
                     wx.ACCEL_CTRL | wx.ACCEL_SHIFT,
@@ -303,6 +322,8 @@ class MediaGui(wx.Frame):
         self.Bind(wx.EVT_MENU, self.onCopy, copyItem)
         self.Bind(wx.EVT_MENU, self.onBrowser, browserItem)
         self.Bind(wx.EVT_MENU, self.onOpenChannel, channelItem)
+        self.Bind(wx.EVT_MENU, self.on_subscribe_to_channel, subscribeItem)
+        self.Bind(wx.EVT_MENU, self.on_play_live_broadcast, liveBroadcastItem)
         self.Bind(wx.EVT_MENU, lambda event: SettingsDialog(self), settingsItem)
         self.Bind(wx.EVT_MENU, lambda e: self.set_sleep_timer(0), self.sleepOffItem)
         self.Bind(wx.EVT_MENU, lambda e: self.set_sleep_timer(15), self.sleep15Item)
@@ -318,7 +339,6 @@ class MediaGui(wx.Frame):
         self.prev_id = 100
         self.play_pause_id = 150
         self.next_id = 200
-        self.registerHotKey()
         for hot_id in [self.prev_id, self.play_pause_id, self.next_id]:
             self.Bind(wx.EVT_HOTKEY, self.onHot, id=hot_id)
         for control in self.GetChildren():
@@ -344,7 +364,7 @@ class MediaGui(wx.Frame):
             utils.show_error(
                 diagnose_extraction_error("No playable stream"), parent=self
             )
-            self.closeAction()
+            self.closeAction(return_to_parent=replacing is None)
             return
         try:
             # Always register the frame's window handle with mpv, even in audio
@@ -364,8 +384,9 @@ class MediaGui(wx.Frame):
         except Exception as e:
             logger.exception("Failed to initialize media player")
             utils.show_error(diagnose_extraction_error(str(e)), parent=self)
-            self.closeAction()
+            self.closeAction(return_to_parent=replacing is None)
             return
+        self.registerHotKey()
         if config_get("player_fullscreen_default"):
             wx.CallAfter(self.toggleFullScreen, True)
         self.current_audio_track_id = getattr(stream, "audio_track_id", None)
@@ -375,7 +396,7 @@ class MediaGui(wx.Frame):
         Thread(target=self.fetch_subtitles, daemon=True).start()
         self.fetch_like_count()
         all_continue = Continue.get_all() or {}
-        if self.url in all_continue and config_get("continue"):
+        if not self.is_live and self.url in all_continue and config_get("continue"):
             self.player.media.set_position(all_continue[self.url])
         Thread(target=self.extract_description, daemon=True).start()
         Thread(target=self.fetch_suggestions, daemon=True).start()
@@ -411,30 +432,33 @@ class MediaGui(wx.Frame):
     def _resolve_channel(self, stream=None, url=None, index=None):
         channel_name = getattr(stream, "channel_name", "") if stream else ""
         channel_url = getattr(stream, "channel_url", "") if stream else ""
-        if channel_url or channel_name:
+        if channel_url:
             return {"name": channel_name or _("قناة"), "url": channel_url}
 
         if index is None:
             index = self._find_result_index(url or self.url)
-        if index is None or self.results is None:
-            return {"name": "", "url": ""}
 
-        try:
-            if hasattr(self.results, "get_channel"):
-                channel = self.results.get_channel(index)
-                return {
-                    "name": channel.get("name") or _("قناة"),
-                    "url": channel.get("url") or "",
-                }
-            if isinstance(self.results, list):
-                row = self.results[index]
-                return {
-                    "name": row.get("channel_name") or row.get("author") or _("قناة"),
-                    "url": row.get("channel_url") or "",
-                }
-        except Exception:
-            logger.debug("Could not resolve channel for current media", exc_info=True)
-        return {"name": "", "url": ""}
+        if index is not None:
+            try:
+                if hasattr(self.results, "get_channel"):
+                    channel = self.results.get_channel(index) or {}
+                    channel_name = channel_name or channel.get("name")
+                    channel_url = channel.get("url") or ""
+                elif isinstance(self.results, list) and 0 <= index < len(self.results):
+                    row = self.results[index]
+                    channel = row.get("channel") or {}
+                    channel_name = (
+                        channel_name
+                        or row.get("channel_name")
+                        or channel.get("name")
+                        or row.get("author")
+                    )
+                    channel_url = row.get("channel_url") or channel.get("url") or ""
+            except AttributeError, IndexError, KeyError, TypeError:
+                logger.debug(
+                    "Could not resolve channel for current media", exc_info=True
+                )
+        return {"name": channel_name or _("قناة"), "url": channel_url}
 
     def _find_result_index(self, url):
         if not url or self.results is None:
@@ -1142,6 +1166,8 @@ class MediaGui(wx.Frame):
                 or track_request != self._track_request_id
             ):
                 return
+            if self.defer_playback_update(update_player, new_stream):
+                return
             if new_stream is None:
                 speak(_("تعذر تغيير الجودة"))
             else:
@@ -1290,6 +1316,8 @@ class MediaGui(wx.Frame):
 
         def finish(switched, replacement):
             if not is_current() or not self.can_update_player_ui():
+                return
+            if self.defer_playback_update(finish, switched, replacement):
                 return
             if replacement is not None:
                 self._replace_stream(replacement)
@@ -1738,10 +1766,11 @@ class MediaGui(wx.Frame):
             return
         event.Skip()
 
-    def closeAction(self):
+    def closeAction(self, *, return_to_parent=True):
         if self._closing:
             return
         self._closing = True
+        self._deferred_playback_updates = None
         if hasattr(self, "history_timer"):
             try:
                 self.history_timer.Stop()
@@ -1794,12 +1823,19 @@ class MediaGui(wx.Frame):
                 pass
 
             player.close()
+        if not return_to_parent:
+            self.Destroy()
+            return
+
         parent = self.GetParent()
         if parent is not None:
             try:
                 parent.Show()
             except Exception:
                 logger.debug("Could not show parent after media close", exc_info=True)
+            focus = getattr(self, "_return_focus", None)
+            if focus:
+                wx.CallAfter(restore_focus_in, parent, focus)
 
         try:
             from integrations import discord_presence
@@ -1808,6 +1844,11 @@ class MediaGui(wx.Frame):
         except Exception:
             pass
 
+        suspended_player = getattr(self, "_suspended_player", None)
+        if suspended_player is not None:
+            self._unregister_media_hotkeys()
+            previous, was_playing = suspended_player
+            previous.resume_after_live_broadcast(was_playing)
         self.Destroy()
 
     def registerHotKey(self):
@@ -1815,7 +1856,54 @@ class MediaGui(wx.Frame):
         self.RegisterHotKey(self.play_pause_id, 0, wx.WXK_MEDIA_PLAY_PAUSE)
         self.RegisterHotKey(self.next_id, 0, wx.WXK_MEDIA_NEXT_TRACK)
 
+    def _unregister_media_hotkeys(self):
+        for hotkey_id in (self.prev_id, self.play_pause_id, self.next_id):
+            self.UnregisterHotKey(hotkey_id)
+
+    def suspend_for_live_broadcast(self):
+        self._deferred_playback_updates = []
+        media = self.player.media
+        was_playing = media.get_state() in (
+            State.Playing,
+            State.Opening,
+            State.Buffering,
+        )
+        if was_playing:
+            media.pause(True)
+        self._unregister_media_hotkeys()
+        return was_playing
+
+    def resume_after_live_broadcast(self, was_playing):
+        if not self.can_update_player_ui() or self.player is None:
+            return
+        deferred_updates = self._deferred_playback_updates
+        self._deferred_playback_updates = None
+        self.registerHotKey()
+        media = self.player.media
+        if was_playing and media.get_state() in (
+            State.Paused,
+            State.Opening,
+            State.Buffering,
+        ):
+            try:
+                media.play()
+            except Exception as error:
+                logger.exception("Failed to resume media after live broadcast")
+                speak(diagnose_extraction_error(str(error)), interrupt=True)
+        self._update_discord_presence()
+        for update, args in deferred_updates or ():
+            wx.CallAfter(update, *args)
+
+    def defer_playback_update(self, update, *args):
+        deferred_updates = getattr(self, "_deferred_playback_updates", None)
+        if deferred_updates is None:
+            return False
+        deferred_updates.append((update, args))
+        return True
+
     def onHot(self, event):
+        if getattr(self, "_deferred_playback_updates", None) is not None:
+            return
         if event.Id == self.prev_id:
             self.previous()
         elif event.Id == self.play_pause_id:
@@ -2407,24 +2495,6 @@ class MediaGui(wx.Frame):
 
         Thread(target=_task, daemon=True).start()
 
-    def _resolve_channel(self, stream=None, url=None, index=None):
-        channel_name = getattr(stream, "channel_name", "") if stream else ""
-        channel_url = getattr(stream, "channel_url", "") if stream else ""
-        if channel_url or channel_name:
-            return {"name": channel_name or _("قناة"), "url": channel_url}
-        if (
-            index is not None
-            and isinstance(self.results, list)
-            and 0 <= index < len(self.results)
-        ):
-            item = self.results[index]
-            ch = item.get("channel") if isinstance(item.get("channel"), dict) else {}
-            name = item.get("channel_name") or ch.get("name") or item.get("author")
-            url = item.get("channel_url") or ch.get("url") or ""
-            if name or url:
-                return {"name": name or _("قناة"), "url": url}
-        return {"name": _("قناةغيرمعروفة"), "url": ""}
-
     def _set_player_controls_visible(self, visible):
         for control in getattr(self, "_player_controls", []):
             show = bool(visible)
@@ -2564,10 +2634,16 @@ class MediaGui(wx.Frame):
             or request_id != self._track_request_id
         ):
             return
+        if self.defer_playback_update(
+            self._on_track_resolved, request_id, stream, url, title, index, error
+        ):
+            return
         if stream:
             self._perform_track_change(stream, url, title, index)
-        else:
+        elif self.IsShown():
             utils.show_error(diagnose_extraction_error(error), parent=self)
+        else:
+            speak(diagnose_extraction_error(error), interrupt=True)
 
     def _perform_track_change(self, stream, url, title, index=None):
         if self._closing or self.player is None:
@@ -2745,6 +2821,40 @@ class MediaGui(wx.Frame):
         from gui.channel_dialog import ChannelDialog
 
         ChannelDialog(self, channel["url"], channel.get("name") or _("قناة"))
+
+    def on_subscribe_to_channel(self, event):
+        self.channel_actions.subscribe(self.current_channel)
+
+    def on_play_live_broadcast(self, event):
+        token = self._media_token
+        request_id = self._track_request_id
+        self.channel_actions.play_live(
+            self.current_channel,
+            audio_mode=self.audio_mode,
+            on_play=self._open_channel_broadcast,
+            is_current=lambda: (
+                token is self._media_token and request_id == self._track_request_id
+            ),
+        )
+
+    def _open_channel_broadcast(self, stream):
+        if (
+            self.is_live
+            and get_video_id(self.url) == get_video_id(stream.webpage_url)
+            and self.player is not None
+            and self.player.media.get_state()
+            in (State.Playing, State.Opening, State.Buffering)
+        ):
+            speak(_("This live broadcast is already playing."), interrupt=True)
+            return
+
+        open_live_player(
+            self.GetParent(),
+            stream,
+            audio_mode=self.audio_mode,
+            return_focus=self._return_focus,
+            replacing=self,
+        )
 
     def onAudioDownload(self, event, format_type):
         dlg = DownloadProgress(wx.GetApp().GetTopWindow(), self.title)

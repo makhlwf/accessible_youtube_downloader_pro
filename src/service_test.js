@@ -7,6 +7,7 @@ import {
     handleLikeComment,
     handleLikeInteraction,
     handleReplyComment,
+    handleSubscribeToChannel,
     handleUpdateWatchHistory,
     normalizeComment,
     normalizeReplyComments,
@@ -302,6 +303,47 @@ Deno.test('handleGetSubscribedChannels throws error if cookies path is missing',
         assertEquals(e.message, 'Cookies path is required for subscriptions');
     }
     assertEquals(threw, true);
+});
+
+Deno.test('channel subscription uses a canonical ID, including for handle URLs', async () => {
+    const channelId = 'UCUZHFZ9jIKrLroW8LcyJEQQ';
+    const channelUrl = 'https://www.youtube.com/@example';
+    const calls = [];
+    const ytClient = {
+        session: { logged_in: true },
+        resolveURL: async (url) => {
+            calls.push(url);
+            return { payload: { browseId: channelId } };
+        },
+        interact: {
+            subscribe: async (id) => {
+                calls.push(id);
+                return { success: true };
+            }
+        }
+    };
+
+    assertEquals(await handleSubscribeToChannel({ ytClient, channelUrl }), { success: true });
+    assertEquals(await handleSubscribeToChannel({
+        ytClient, channelUrl: `https://www.youtube.com/channel/${channelId}`
+    }), { success: true });
+    assertEquals(calls, [channelUrl, channelId, channelId]);
+});
+
+Deno.test('channel subscription reports a missing or rejected login', async () => {
+    const channelUrl = 'https://www.youtube.com/channel/UCUZHFZ9jIKrLroW8LcyJEQQ';
+    const authRequired = { success: false, error: 'auth_required' };
+    assertEquals(await handleSubscribeToChannel({ channelUrl }), authRequired);
+    assertEquals(await handleSubscribeToChannel({
+        channelUrl, ytClient: { session: { logged_in: false } }
+    }), authRequired);
+    assertEquals(await handleSubscribeToChannel({
+        channelUrl,
+        ytClient: {
+            session: { logged_in: true },
+            interact: { subscribe: async () => { throw new Error('Request failed with status code 401'); } }
+        }
+    }), authRequired);
 });
 
 Deno.test('handleUpdateWatchHistory throws error if videoId or cookies path is missing', async () => {
