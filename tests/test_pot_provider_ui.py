@@ -13,7 +13,9 @@ def test_get_pot_provider_version():
 def test_update_pot_provider_already_latest():
     with (
         patch.object(pot_service, "get_installed_version", return_value="v0.8.1"),
-        patch("app_runtime.dependencies.get_latest_github_release", return_value="v0.8.1"),
+        patch(
+            "app_runtime.dependencies.get_latest_github_release", return_value="v0.8.1"
+        ),
         patch("wx.MessageBox") as mock_box,
     ):
         utils.update_pot_provider()
@@ -23,7 +25,9 @@ def test_update_pot_provider_already_latest():
 def test_update_pot_provider_updates_when_available():
     with (
         patch.object(pot_service, "get_installed_version", return_value="v0.8.0"),
-        patch("app_runtime.dependencies.get_latest_github_release", return_value="v0.8.1"),
+        patch(
+            "app_runtime.dependencies.get_latest_github_release", return_value="v0.8.1"
+        ),
         patch("wx.MessageBox", return_value=5100),
         patch("wx.YES", 5100),
         patch.object(

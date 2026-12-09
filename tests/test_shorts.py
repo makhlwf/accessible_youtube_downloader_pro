@@ -12,7 +12,8 @@ def test_has_cookies_file_missing(tmp_path):
         assert utils.has_cookies_file() is False
 
     with patch(
-        "youtube_backend.session.config_get", return_value=str(tmp_path / "non_existent.txt")
+        "youtube_backend.session.config_get",
+        return_value=str(tmp_path / "non_existent.txt"),
     ):
         assert utils.has_cookies_file() is False
 
@@ -49,7 +50,10 @@ def test_get_shorts_feed_success(tmp_path):
         patch("youtube_backend.feeds.ensure_deno_installed", return_value=True),
         patch("youtube_backend.feeds.ensure_cookies_configured", return_value=True),
         patch("youtube_backend.feeds.config_get", return_value=str(cookie_file)),
-        patch("youtube_backend.feeds.deno_service.send_command", return_value=mock_response),
+        patch(
+            "youtube_backend.feeds.deno_service.send_command",
+            return_value=mock_response,
+        ),
     ):
         shorts = utils.get_shorts_feed()
         assert len(shorts) == 2

@@ -102,23 +102,33 @@ def test_service_get_port_validation(monkeypatch):
     service = PotProviderService()
 
     # Valid int
-    monkeypatch.setattr("youtube_backend.pot_provider_service.config_get", lambda k: 8080)
+    monkeypatch.setattr(
+        "youtube_backend.pot_provider_service.config_get", lambda k: 8080
+    )
     assert service.get_port() == 8080
 
     # Valid string
-    monkeypatch.setattr("youtube_backend.pot_provider_service.config_get", lambda k: "5000")
+    monkeypatch.setattr(
+        "youtube_backend.pot_provider_service.config_get", lambda k: "5000"
+    )
     assert service.get_port() == 5000
 
     # Out of range low / high
     monkeypatch.setattr("youtube_backend.pot_provider_service.config_get", lambda k: 0)
     assert service.get_port() == 4416
-    monkeypatch.setattr("youtube_backend.pot_provider_service.config_get", lambda k: 70000)
+    monkeypatch.setattr(
+        "youtube_backend.pot_provider_service.config_get", lambda k: 70000
+    )
     assert service.get_port() == 4416
 
     # Malformed / None
-    monkeypatch.setattr("youtube_backend.pot_provider_service.config_get", lambda k: "invalid")
+    monkeypatch.setattr(
+        "youtube_backend.pot_provider_service.config_get", lambda k: "invalid"
+    )
     assert service.get_port() == 4416
-    monkeypatch.setattr("youtube_backend.pot_provider_service.config_get", lambda k: None)
+    monkeypatch.setattr(
+        "youtube_backend.pot_provider_service.config_get", lambda k: None
+    )
     assert service.get_port() == 4416
 
 

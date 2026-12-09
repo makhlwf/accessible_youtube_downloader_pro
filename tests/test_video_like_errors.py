@@ -22,7 +22,9 @@ def test_like_video_missing_cookies(mock_cookies, mock_deno):
 
 @pytest.mark.parametrize("action", ["like", "dislike", "remove_like"])
 @patch("youtube_backend.metadata.get_windows_region", return_value="US")
-@patch("youtube_backend.metadata.deno_service.send_command", return_value={"success": True})
+@patch(
+    "youtube_backend.metadata.deno_service.send_command", return_value={"success": True}
+)
 def test_reaction_uses_video_id_even_when_watch_url_contains_playlist(
     send, region, action
 ):

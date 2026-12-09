@@ -108,7 +108,8 @@ def test_extract_and_save_browser_cookies_success(tmp_path):
         rest={},
     )
     with patch(
-        "youtube_backend.cookies_manager._extract_cookies_from_browser_raw", return_value=[cookie]
+        "youtube_backend.cookies_manager._extract_cookies_from_browser_raw",
+        return_value=[cookie],
     ):
         res = cookies_manager.extract_and_save_browser_cookies(
             "firefox", target_path=target_file
@@ -125,7 +126,10 @@ def test_extract_and_save_browser_cookies_success(tmp_path):
 
 def test_extract_and_save_browser_cookies_no_cookies_found(tmp_path):
     target_file = str(tmp_path / "browser_cookies.txt")
-    with patch("youtube_backend.cookies_manager._extract_cookies_from_browser_raw", return_value=[]):
+    with patch(
+        "youtube_backend.cookies_manager._extract_cookies_from_browser_raw",
+        return_value=[],
+    ):
         res = cookies_manager.extract_and_save_browser_cookies(
             "firefox", target_path=target_file
         )

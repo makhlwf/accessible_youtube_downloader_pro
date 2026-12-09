@@ -26,13 +26,22 @@ def test_get_ydl_instance_injects_pot_args_when_enabled(monkeypatch):
     )
 
     with (
-        patch("youtube_backend.pot_provider_service.pot_service.is_available", return_value=True),
-        patch("youtube_backend.pot_provider_service.pot_service.has_binary", return_value=True),
+        patch(
+            "youtube_backend.pot_provider_service.pot_service.is_available",
+            return_value=True,
+        ),
+        patch(
+            "youtube_backend.pot_provider_service.pot_service.has_binary",
+            return_value=True,
+        ),
         patch(
             "youtube_backend.pot_provider_service.pot_service.get_base_url",
             return_value="http://127.0.0.1:4416",
         ),
-        patch("youtube_backend.pot_provider_service.pot_service.ensure_started", return_value=True),
+        patch(
+            "youtube_backend.pot_provider_service.pot_service.ensure_started",
+            return_value=True,
+        ),
     ):
         ydl = utils.get_ydl_instance()
         assert ydl is not None
@@ -59,13 +68,22 @@ def test_get_ydl_instance_omits_http_when_service_fails_to_start(monkeypatch):
     )
 
     with (
-        patch("youtube_backend.pot_provider_service.pot_service.is_available", return_value=True),
-        patch("youtube_backend.pot_provider_service.pot_service.has_binary", return_value=True),
+        patch(
+            "youtube_backend.pot_provider_service.pot_service.is_available",
+            return_value=True,
+        ),
+        patch(
+            "youtube_backend.pot_provider_service.pot_service.has_binary",
+            return_value=True,
+        ),
         patch(
             "youtube_backend.pot_provider_service.pot_service.get_base_url",
             return_value="http://127.0.0.1:4416",
         ),
-        patch("youtube_backend.pot_provider_service.pot_service.ensure_started", return_value=False),
+        patch(
+            "youtube_backend.pot_provider_service.pot_service.ensure_started",
+            return_value=False,
+        ),
     ):
         ydl = utils.get_ydl_instance()
         assert ydl is not None
@@ -99,13 +117,22 @@ def test_downloader_base_options_injects_pot_args(monkeypatch):
     )
 
     with (
-        patch("youtube_backend.pot_provider_service.pot_service.is_available", return_value=True),
-        patch("youtube_backend.pot_provider_service.pot_service.has_binary", return_value=True),
+        patch(
+            "youtube_backend.pot_provider_service.pot_service.is_available",
+            return_value=True,
+        ),
+        patch(
+            "youtube_backend.pot_provider_service.pot_service.has_binary",
+            return_value=True,
+        ),
         patch(
             "youtube_backend.pot_provider_service.pot_service.get_base_url",
             return_value="http://127.0.0.1:4416",
         ),
-        patch("youtube_backend.pot_provider_service.pot_service.ensure_started", return_value=True),
+        patch(
+            "youtube_backend.pot_provider_service.pot_service.ensure_started",
+            return_value=True,
+        ),
     ):
         dl = Downloader(
             "https://www.youtube.com/watch?v=dummy", "C:/tmp", "video", None, None
@@ -133,13 +160,22 @@ def test_downloader_base_options_omits_http_when_service_fails_to_start(monkeypa
     )
 
     with (
-        patch("youtube_backend.pot_provider_service.pot_service.is_available", return_value=True),
-        patch("youtube_backend.pot_provider_service.pot_service.has_binary", return_value=True),
+        patch(
+            "youtube_backend.pot_provider_service.pot_service.is_available",
+            return_value=True,
+        ),
+        patch(
+            "youtube_backend.pot_provider_service.pot_service.has_binary",
+            return_value=True,
+        ),
         patch(
             "youtube_backend.pot_provider_service.pot_service.get_base_url",
             return_value="http://127.0.0.1:4416",
         ),
-        patch("youtube_backend.pot_provider_service.pot_service.ensure_started", return_value=False),
+        patch(
+            "youtube_backend.pot_provider_service.pot_service.ensure_started",
+            return_value=False,
+        ),
     ):
         dl = Downloader(
             "https://www.youtube.com/watch?v=dummy", "C:/tmp", "video", None, None
@@ -168,8 +204,14 @@ def test_downloader_base_options_omits_pot_args_when_disabled(monkeypatch):
 def test_check_pot_provider_when_installed():
     with (
         patch("app_runtime.dependencies.config_get", return_value=True),
-        patch("youtube_backend.pot_provider_service.pot_service.is_installed", return_value=True),
-        patch("youtube_backend.pot_provider_service.pot_service.ensure_started", return_value=True),
+        patch(
+            "youtube_backend.pot_provider_service.pot_service.is_installed",
+            return_value=True,
+        ),
+        patch(
+            "youtube_backend.pot_provider_service.pot_service.ensure_started",
+            return_value=True,
+        ),
     ):
         assert utils.check_pot_provider() is True
 
@@ -182,10 +224,14 @@ def test_check_pot_provider_when_disabled():
 def test_check_pot_provider_when_missing_prompts_and_installs():
     with (
         patch("app_runtime.dependencies.config_get", return_value=True),
-        patch("youtube_backend.pot_provider_service.pot_service.is_installed", return_value=False),
+        patch(
+            "youtube_backend.pot_provider_service.pot_service.is_installed",
+            return_value=False,
+        ),
         patch("wx.MessageBox", return_value=wx.YES),
         patch(
-            "youtube_backend.pot_provider_service.pot_service.download_and_install", return_value=True
+            "youtube_backend.pot_provider_service.pot_service.download_and_install",
+            return_value=True,
         ) as mock_install,
     ):
         assert utils.check_pot_provider() is True
@@ -195,9 +241,14 @@ def test_check_pot_provider_when_missing_prompts_and_installs():
 def test_check_pot_provider_when_missing_declined():
     with (
         patch("app_runtime.dependencies.config_get", return_value=True),
-        patch("youtube_backend.pot_provider_service.pot_service.is_installed", return_value=False),
+        patch(
+            "youtube_backend.pot_provider_service.pot_service.is_installed",
+            return_value=False,
+        ),
         patch("wx.MessageBox", return_value=wx.NO),
-        patch("youtube_backend.pot_provider_service.pot_service.download_and_install") as mock_install,
+        patch(
+            "youtube_backend.pot_provider_service.pot_service.download_and_install"
+        ) as mock_install,
     ):
         assert utils.check_pot_provider() is False
         mock_install.assert_not_called()

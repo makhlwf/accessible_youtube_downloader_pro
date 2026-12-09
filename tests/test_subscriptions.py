@@ -27,7 +27,10 @@ def test_get_subscribed_channels_success(tmp_path):
         patch("youtube_backend.feeds.ensure_deno_installed", return_value=True),
         patch("youtube_backend.feeds.ensure_cookies_configured", return_value=True),
         patch("youtube_backend.feeds.config_get", return_value=str(cookie_file)),
-        patch("youtube_backend.feeds.deno_service.send_command", return_value=mock_response),
+        patch(
+            "youtube_backend.feeds.deno_service.send_command",
+            return_value=mock_response,
+        ),
     ):
         result = utils.get_subscribed_channels()
         assert "error" not in result
