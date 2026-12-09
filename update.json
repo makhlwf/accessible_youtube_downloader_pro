@@ -1,19 +1,19 @@
 {
-  "version": "8.0.0",
-  "url": "https://github.com/makhlwf/accessible_youtube_downloader_pro/releases/download/v8.0.0/HexPlayer.exe",
-  "whats_new": "- Improved playback reliability, responsiveness, and original-audio selection.\n- Fixed download startup and video quality selection.\n- Fixed liking, disliking, and removing a video reaction.\n- Completed the Arabic and English translation catalogs.\n\n- تحسين استقرار التشغيل وسرعة الاستجابة واختيار الصوت الأصلي.\n- إصلاح بدء التنزيل واختيار جودة الفيديو.\n- إصلاح الإعجاب بالفيديو وعدم الإعجاب به وإلغاء التفاعل.\n- استكمال الترجمتين العربية والإنجليزية.",
+  "version": "9.0.0",
+  "url": "https://github.com/makhlwf/accessible_youtube_downloader_pro/releases/download/v9.0.0/HexPlayer.exe",
+  "whats_new": "- Subscribe to a channel in HexPlayer with Ctrl+Shift+A. This uses the signed-in YouTube cookies configured in Settings.\n- Open a channel’s current live broadcast with Ctrl+Shift+J.\n- Queue multiple downloads and use optional aria2c acceleration for supported downloads.\n\n- اشترك في القناة داخل HexPlayer بالاختصار Ctrl+Shift+A باستخدام ملف كوكيز لجلسة يوتيوب مسجلة الدخول من الإعدادات.\n- افتح البث المباشر الجاري للقناة بالاختصار Ctrl+Shift+J.\n- أضف عدة تنزيلات إلى قائمة الانتظار، واستخدم aria2c اختيارياً لتسريع التنزيلات المدعومة.",
   "platforms": {
     "windows": {
-      "url": "https://github.com/makhlwf/accessible_youtube_downloader_pro/releases/download/v8.0.0/HexPlayer.exe"
+      "url": "https://github.com/makhlwf/accessible_youtube_downloader_pro/releases/download/v9.0.0/HexPlayer.exe"
     },
     "linux": {
-      "url": "https://github.com/makhlwf/accessible_youtube_downloader_pro/releases/download/v8.0.0/HexPlayer-8.0.0-linux-x86_64.tar.xz"
+      "url": "https://github.com/makhlwf/accessible_youtube_downloader_pro/releases/download/v9.0.0/HexPlayer-9.0.0-linux-x86_64.tar.xz"
     },
     "deb": {
-      "url": "https://github.com/makhlwf/accessible_youtube_downloader_pro/releases/download/v8.0.0/HexPlayer-8.0.0-linux-amd64.deb"
+      "url": "https://github.com/makhlwf/accessible_youtube_downloader_pro/releases/download/v9.0.0/HexPlayer-9.0.0-linux-amd64.deb"
     },
     "rpm": {
-      "url": "https://github.com/makhlwf/accessible_youtube_downloader_pro/releases/download/v8.0.0/HexPlayer-8.0.0-1.x86_64.rpm"
+      "url": "https://github.com/makhlwf/accessible_youtube_downloader_pro/releases/download/v9.0.0/HexPlayer-9.0.0-1.x86_64.rpm"
     }
   }
 }
