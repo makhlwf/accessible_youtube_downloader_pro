@@ -10,6 +10,7 @@ from gui.activity_dialog import LoadingDialog
 from gui.channel_dialog import ChannelDialog
 from gui.download_progress import DownloadProgress
 from gui.quality_selection import QualitySelectionDialog
+from gui.result_pagination import ResultPagination
 from gui.theme_handler import apply_theme
 from language_handler import _
 from media_player.media_gui import MediaGui
@@ -25,9 +26,14 @@ class PlaylistDialog(wx.Dialog):
         self.url = url
         self.scraper = Scraper(owner=self)
         self.Maximize(True)
-        p = wx.Panel(self)
-        l1 = wx.StaticText(p, -1, _("قائمة الفيديوهات: "))
-        self.videosBox = wx.ListBox(p, -1)
+        p = wx.Panel(self, style=wx.TAB_TRAVERSAL)
+        list_label = _("قائمة الفيديوهات: ")
+        l1 = wx.StaticText(p, -1, list_label)
+        self.videosBox = wx.ListBox(p, -1, name=list_label)
+        self.loadMoreButton = wx.Button(p, -1, _("تحميل المزيد"))
+        self.pagination = ResultPagination(
+            self, self.loadMoreButton, self.toggleChannelActions
+        )
         self.playButton = wx.Button(p, -1, _("تشغيل"), name="control")
         self.downloadButton = wx.Button(p, -1, _("تنزيل"), name="control")
         backButton = wx.Button(p, -1, _("رجوع"), name="control")
@@ -46,6 +52,7 @@ class PlaylistDialog(wx.Dialog):
         sizer = wx.BoxSizer(wx.VERTICAL)
         sizer.Add(l1, 1)
         sizer.Add(self.videosBox, 1, wx.EXPAND)
+        sizer.Add(self.loadMoreButton, 0, wx.ALIGN_CENTER | wx.ALL, 5)
         ctrlSizer = wx.BoxSizer(wx.HORIZONTAL)
         for control in p.GetChildren():
             if control.Name == "control":
@@ -77,8 +84,8 @@ class PlaylistDialog(wx.Dialog):
 
             self.title = self.result.title
             self.SetTitle(f"{application.name} - {self.title}")
-            self.videosBox.Set(
-                self.result.get_display_titles() or [_("لا توجد فيديوهات متاحة")]
+            self.pagination.set_result(
+                self.result, self.videosBox, _("لا توجد فيديوهات متاحة")
             )
             self.scraper.set_results(self.result)
             self.result.scraper = self.scraper
@@ -94,9 +101,8 @@ class PlaylistDialog(wx.Dialog):
             return
         self.Parent.Hide()
         self.Show()
-        if self.result.count:
-            self.videosBox.Selection = 0
         self.toggleChannelActions()
+        self.videosBox.SetFocus()
 
     def _download_media(
         self,
@@ -209,6 +215,8 @@ class PlaylistDialog(wx.Dialog):
 
     def onCopy(self, event):
         n = self.videosBox.Selection
+        if not 0 <= n < self.result.count:
+            return
         video_id = self.result.get_id(n)
         url = f"https://www.youtube.com/watch?v={video_id}"
         utils.copy_to_clipboard(url)
@@ -242,6 +250,8 @@ class PlaylistDialog(wx.Dialog):
 
     def playVideo(self):
         n = self.videosBox.Selection
+        if not 0 <= n < self.result.count:
+            return
         video_id = self.result.get_id(n)
         url = f"https://www.youtube.com/watch?v={video_id}"
         title = self.result.get_title(n)
@@ -256,6 +266,8 @@ class PlaylistDialog(wx.Dialog):
 
     def playAudio(self):
         n = self.videosBox.Selection
+        if not 0 <= n < self.result.count:
+            return
         video_id = self.result.get_id(n)
         url = f"https://www.youtube.com/watch?v={video_id}"
         title = self.result.get_title(n)
@@ -304,6 +316,8 @@ class PlaylistDialog(wx.Dialog):
 
     def directDownload(self):
         n = self.videosBox.Selection
+        if not 0 <= n < self.result.count:
+            return
         video_id = self.result.get_id(n)
         url = f"https://www.youtube.com/watch?v={video_id}"
         title = self.result.get_title(n)
@@ -333,20 +347,19 @@ class PlaylistDialog(wx.Dialog):
     def onListBox(self, event):
         n = self.videosBox.Selection
         self.toggleChannelActions()
-        if n != wx.NOT_FOUND:
+        if 0 <= n < self.result.count:
             self.scraper.add_item(n, priority=0)
             if n > 0 and n % 10 == 0:
                 for i in range(n, min(n + 10, self.result.count)):
                     self.scraper.add_item(i, priority=10)
+        self.pagination.load_at_end()
 
     def toggleChannelActions(self):
         n = self.videosBox.Selection
-        enabled = (
-            n != wx.NOT_FOUND
-            and self.result.videos
-            and n < len(self.result.videos)
-            and bool(self.result.videos[n]["channel"].get("url"))
-        )
+        has_selection = 0 <= n < self.result.count
+        self.playButton.Enable(has_selection)
+        self.downloadButton.Enable(has_selection)
+        enabled = has_selection and bool(self.result.get_channel(n).get("url"))
         self.contextMenu.Enable(self.openChannelInAppItemId, enabled)
         self.contextMenu.Enable(self.openChannelInBrowserItemId, enabled)
         self.contextMenu.Enable(self.downloadChannelItemId, enabled)
@@ -376,6 +389,7 @@ class PlaylistDialog(wx.Dialog):
         self.videosBox.SetFocus()
 
     def back(self):
+        self.pagination.close()
         self.Parent.Show()
         self.Destroy()
 
@@ -385,4 +399,5 @@ class PlaylistDialog(wx.Dialog):
         ):
             self.back()
         else:
+            self.pagination.on_key(event)
             event.Skip()

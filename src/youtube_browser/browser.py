@@ -41,7 +41,7 @@ class YoutubeBrowser(wx.Frame):
         self._search_future = None
         self._load_more_future = None
         self._loading_more = False
-        self._has_more = True
+        self._has_more = False
         # ...
         self._init_ui()
         apply_theme(self)
@@ -60,13 +60,14 @@ class YoutubeBrowser(wx.Frame):
         self.Centre()
         self.SetSize(wx.DisplaySize())
         self.Maximize(True)
-        self.panel = wx.Panel(self)
+        self.panel = wx.Panel(self, style=wx.TAB_TRAVERSAL)
 
-        lbl = wx.StaticText(self.panel, -1, _("نتائج البحث: "))
-        self.searchResults = wx.ListBox(self.panel, -1)
+        list_label = _("نتائج البحث: ")
+        lbl = wx.StaticText(self.panel, -1, list_label)
+        self.searchResults = wx.ListBox(self.panel, -1, name=list_label)
         self.loadMoreButton = wx.Button(self.panel, -1, _("تحميل المزيد من النتائج"))
         self.loadMoreButton.Enabled = False
-        self.loadMoreButton.Show(not config_get("autoload"))
+        self.loadMoreButton.Hide()
 
         self.playButton = wx.Button(self.panel, -1, _("تشغيل (enter)"), name="controls")
         self.downloadButton = wx.Button(self.panel, -1, _("تنزيل"), name="controls")
@@ -354,7 +355,7 @@ class YoutubeBrowser(wx.Frame):
         self._cancel_requests()
         request_id = self._request_generation
         self.search = None
-        self._has_more = True
+        self._has_more = False
         self.scraper.set_results(None)
         speak(_("جاري البحث..."), interrupt=True)
         self.searchResults.Clear()
@@ -398,6 +399,8 @@ class YoutubeBrowser(wx.Frame):
     def on_search_complete(self):
         titles = self.search.get_titles()
         self.searchResults.Set(titles)
+        self._has_more = self.search.has_more
+        self.loadMoreButton.Enabled = self._has_more
         self.toggleControls()
         if self.searchResults.GetCount() > 0:
             self.searchResults.SetSelection(0)
@@ -517,6 +520,12 @@ class YoutubeBrowser(wx.Frame):
         ):
             self.backAction(None)
         else:
+            if (
+                event.KeyCode in (wx.WXK_DOWN, wx.WXK_END)
+                and not event.HasAnyModifiers()
+                and self.searchResults.HasFocus()
+            ):
+                self._autoload_more()
             event.Skip()
 
     def _selected_channel(self):
@@ -642,7 +651,6 @@ class YoutubeBrowser(wx.Frame):
         if self._closing or not self.search or self._loading_more or not self._has_more:
             return
         self._loading_more = True
-        self.loadMoreButton.Enabled = False
         search = self.search
         request_id = self._request_generation
         speak(_("جاري تحميل المزيد من النتائج"), interrupt=True)
@@ -669,27 +677,38 @@ class YoutubeBrowser(wx.Frame):
         self._load_more_future = None
         if error is not None:
             logger.error("Load more failed: %s", error)
-            self.loadMoreButton.Enabled = True
-            utils.show_error(
-                _("لم يتمكن البرنامج من تحميل المزيد من النتائج."), error, parent=self
+            speak(
+                _("Could not load more items. Use Load more to retry."), interrupt=True
             )
-            speak(_("لم يتمكن البرنامج من تحميل المزيد من النتائج"), interrupt=True)
             return
         self.on_load_more_complete(result)
 
     def on_load_more_complete(self, result):
-        if not result:
-            self._has_more = False
-            self.loadMoreButton.Enabled = False
-            speak(_("لم يتمكن البرنامج من تحميل المزيد من النتائج"), interrupt=True)
+        self._has_more = bool(result and self.search.has_more)
+        if not result or not self.search.new_videos:
+            self._update_load_more_button()
+            speak(
+                _("No items on this page. Load more to continue.")
+                if self._has_more
+                else _("لا توجد عناصر إضافية"),
+                interrupt=True,
+            )
             return
+        was_empty = not self.searchResults.GetCount()
         self.searchResults.Append(self.search.get_last_titles())
         for i in range(self.search.count - self.search.new_videos, self.search.count):
             self.scraper.add_item(i, priority=10)
-        self.loadMoreButton.Enabled = True
+        if was_empty:
+            self.toggleControls()
+        self._update_load_more_button()
         # Appending preserves selection. Do not steal focus if the user moved
         # to another control while the network request was in flight.
         speak(_("تم تحميل المزيد من نتائج البحث"), interrupt=True)
+
+    def _update_load_more_button(self):
+        if not self._has_more and self.loadMoreButton.HasFocus():
+            self.searchResults.SetFocus()
+        self.loadMoreButton.Enabled = self._has_more
 
     def onListBox(self, event):
         self.toggleDownload()
@@ -703,13 +722,16 @@ class YoutubeBrowser(wx.Frame):
                 for i in range(n, min(n + 10, self.search.count)):
                     self.scraper.add_item(i, priority=10)
 
-        if self.searchResults.Selection == self.searchResults.GetCount() - 1:
-            if not config_get("autoload"):
-                self.loadMoreButton.Enabled = self._has_more and not self._loading_more
-                return
+        self._autoload_more()
+
+    def _autoload_more(self):
+        selection = self.searchResults.Selection
+        if (
+            selection != wx.NOT_FOUND
+            and selection == self.searchResults.GetCount() - 1
+            and config_get("autoload")
+        ):
             self.loadMore()
-        else:
-            self.loadMoreButton.Enabled = False
 
     def onLoadMore(self, event):
         self.loadMore()
@@ -725,7 +747,7 @@ class YoutubeBrowser(wx.Frame):
         for control in self.panel.GetChildren():
             if control.Name == "controls":
                 control.Show(show)
-        self.loadMoreButton.Show(show and not config_get("autoload"))
+        self.loadMoreButton.Show(self.search is not None and self._has_more)
         self.panel.Layout()
 
     def toggleDownload(self):

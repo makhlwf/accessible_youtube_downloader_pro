@@ -5532,3 +5532,17 @@ msgstr "Remove all items from the download queue?"
 msgid "Download queue cleared."
 msgstr "Download queue cleared."
 
+#, python-brace-format
+msgid "More items loaded: {count}."
+msgstr "More items loaded: {count}."
+
+#, python-brace-format
+msgid "Last page loaded. Items added: {count}."
+msgstr "Last page loaded. Items added: {count}."
+
+msgid "Could not load more items. Use Load more to retry."
+msgstr "Could not load more items. Use Load more to retry."
+
+msgid "No items on this page. Load more to continue."
+msgstr "No items on this page. Load more to continue."
+

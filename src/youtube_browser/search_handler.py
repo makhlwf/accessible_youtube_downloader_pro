@@ -150,12 +150,13 @@ def _absolute_youtube_url(url, result_type, fallback_id=None):
 
 
 def _channel_from_data(data, default_name="", default_url=""):
-    channel = data.get("channel") if isinstance(data.get("channel"), dict) else {}
+    owner = data.get("channel")
+    channel = owner if isinstance(owner, dict) else {}
     return {
         "name": (
             channel.get("name")
             or data.get("channel_name")
-            or data.get("channel")
+            or (owner if isinstance(owner, str) else None)
             or data.get("uploader")
             or default_name
             or _("غير معروف")
@@ -190,6 +191,32 @@ def _yt_dlp_flat_options(start=1, end=30):
     return options
 
 
+def _flat_playlist_page(url, start, batch_size):
+    next_start = start + batch_size
+    options = _yt_dlp_flat_options(start, next_start)
+    if start > 1:
+        options["ignoreerrors"] = False
+    with utils.YoutubeDL(options) as ydl:
+        info = ydl.extract_info(url, download=False)
+    if not isinstance(info, dict):
+        if start > 1:
+            raise RuntimeError(_("تعذر تحميل المزيد"))
+        return {}, [], False
+
+    entries = info.get("entries") or []
+    positions = info.get("requested_entries") or range(start, start + len(entries))
+    page = [
+        entry
+        for position, entry in zip(positions, entries)
+        if position < next_start and isinstance(entry, dict)
+    ]
+    total = info.get("playlist_count")
+    has_more = any(position >= next_start for position in positions) or (
+        isinstance(total, int) and total >= next_start
+    )
+    return info, page, has_more
+
+
 class PlaylistResult:
     def __init__(self, url):
         self.url = url
@@ -197,57 +224,63 @@ class PlaylistResult:
         self.count = 0
         self.new_videos = 0
         self.title = ""
-        self.videos_data = []  # To store the raw video data from Playlist.getVideos()
+        self.has_more = False
+        self._playlist = None
+        self._flat_start = 1
+        self._flat_batch_size = 100
 
     async def init_async(self):
         try:
-            playlist_data = await Playlist.getVideos(self.url)
+            self._playlist = Playlist(self.url)
+            await self._load_playlist_page()
         except Exception:
+            if not utils.YoutubeDL:
+                raise
             logger.debug(
                 "py_yt playlist extraction failed; retrying with yt-dlp. url=%s",
                 self.url,
                 exc_info=True,
             )
-            await asyncio.to_thread(self.load_with_yt_dlp)
-            return self
-        if not isinstance(playlist_data, dict):
-            playlist_data = {}
-        self.videos_data = playlist_data.get("videos", [])
-        self.title = playlist_data.get("title", "")
-        # If the title is not available in playlist_data, try to get it from the first video
-        if not self.title and self.videos_data:
-            self.title = self.videos_data[0].get("playlistTitle", "")
-        await self.parse()
-        if not self.videos and utils.YoutubeDL:
+        if not self.videos and not self.has_more and utils.YoutubeDL:
+            self._playlist = None
             await asyncio.to_thread(self.load_with_yt_dlp)
         return self
 
+    async def _load_playlist_page(self):
+        start = len(self._playlist.videos)
+        await self._playlist.get_next_videos()
+        info = (self._playlist.info or {}).get("info") or {}
+        self.title = info.get("title") or self.title or _("قائمة تشغيل")
+        self._append_videos(
+            self._playlist.videos[start:], self.normalise_playlist_entry
+        )
+        self.has_more = self._playlist.hasMoreVideos
+
     def load_with_yt_dlp(self):
-        if not utils.YoutubeDL:
-            return
-        with utils.YoutubeDL(_yt_dlp_flat_options(1, 100)) as ydl:
-            info = ydl.extract_info(self.url, download=False)
-        if not isinstance(info, dict):
-            return
+        info, entries, has_more = _flat_playlist_page(
+            self.url, self._flat_start, self._flat_batch_size
+        )
         self.title = (
-            self.title
-            or info.get("title")
+            info.get("title")
             or info.get("playlist_title")
+            or self.title
             or _("قائمة تشغيل")
         )
-        self.videos = []
-        seen_urls = set()
-        for entry in info.get("entries", []) or []:
-            video = self.normalise_yt_dlp_entry(entry)
-            if video and video["url"] not in seen_urls:
-                seen_urls.add(video["url"])
-                self.videos.append(video)
+        self._append_videos(entries, self.normalise_yt_dlp_entry)
+        self._flat_start += self._flat_batch_size
+        self.has_more = has_more
+
+    def _append_videos(self, entries, normalise):
+        videos = [
+            video
+            for entry in entries
+            if isinstance(entry, dict) and (video := normalise(entry))
+        ]
+        self.videos.extend(videos)
+        self.new_videos = len(videos)
         self.count = len(self.videos)
-        self.new_videos = self.count
 
     def normalise_yt_dlp_entry(self, entry):
-        if not entry:
-            return None
         fallback_id = entry.get("id")
         url = _absolute_youtube_url(
             entry.get("webpage_url") or entry.get("url"),
@@ -264,28 +297,27 @@ class PlaylistResult:
             "channel": _channel_from_data(entry, default_name=self.title),
         }
 
-    async def parse(self):
-        # Iterate through the raw video data obtained from Playlist.getVideos()
-        for vid in self.videos_data:
-            duration_str = vid.get("duration")
-            # Convert duration string (e.g., "MM:SS") to total seconds
-            duration_seconds = time_to_seconds(duration_str) if duration_str else None
-            video = {
-                "id": vid.get("id"),
-                "title": vid.get("title"),
-                "url": vid.get("link"),
-                "duration": duration_seconds,  # Store duration in seconds
-                "channel": {
-                    "name": vid.get("channel", {}).get("name"),
-                    "url": vid.get("channel", {}).get("link"),
-                },
-            }
-            self.videos.append(video)
-        self.count = len(self.videos)  # Update count based on all parsed videos
+    def normalise_playlist_entry(self, entry):
+        video_id = entry.get("id")
+        url = _absolute_youtube_url(entry.get("link"), "video", video_id)
+        if not url:
+            return None
+        return {
+            "id": video_id,
+            "title": entry.get("title") or _("غير معروف"),
+            "url": url,
+            "duration": time_to_seconds(entry.get("duration")),
+            "channel": _channel_from_data(entry),
+        }
 
-    async def next(self):
-        # Since Playlist.getVideos() fetches all videos at once, there are no more videos to load
-        return False
+    async def load_more(self):
+        if not self.has_more:
+            return False
+        if self._playlist is None:
+            await asyncio.to_thread(self.load_with_yt_dlp)
+        else:
+            await self._load_playlist_page()
+        return self.new_videos > 0
 
     def get_id(self, n):
         return self.videos[n]["id"]
@@ -293,9 +325,9 @@ class PlaylistResult:
     def get_title(self, n):
         return self.videos[n]["title"]
 
-    def get_display_titles(self):
+    def get_display_titles(self, start=0):
         titles = []
-        for vid in self.videos:
+        for vid in self.videos[start:]:
             title = [
                 vid["title"],
                 format_duration(vid["duration"]),
@@ -391,6 +423,7 @@ class ChannelTabResult:
         self.count = 0
         self.new_videos = 0
         self.batch_size = 30
+        self._next_start = 1
         self.has_more = tab != "about"
         self.load()
 
@@ -401,16 +434,10 @@ class ChannelTabResult:
         if not utils.YoutubeDL:
             raise RuntimeError(_("yt-dlp is not installed"))
 
-        start = self.count + 1
-        end = self.count + self.batch_size
         url = channel_tab_url(self.source_url, self.tab)
-        with utils.YoutubeDL(_yt_dlp_flat_options(start, end)) as ydl:
-            info = ydl.extract_info(url, download=False)
-        if not isinstance(info, dict):
-            self.title = self.title or _("قناة")
-            self.new_videos = 0
-            self.has_more = False
-            return
+        info, entries, has_more = _flat_playlist_page(
+            url, self._next_start, self.batch_size
+        )
 
         self.title = (
             self.title
@@ -419,19 +446,20 @@ class ChannelTabResult:
             or info.get("title")
             or _("قناة")
         )
-        entries = [entry for entry in info.get("entries", []) or [] if entry]
         current = len(self.items)
         seen_urls = {item["url"] for item in self.items}
+        new_items = []
         for entry in entries:
             item = self.normalise_entry(entry)
             if item and item["url"] not in seen_urls:
-                self.items.append(item)
+                new_items.append(item)
                 seen_urls.add(item["url"])
 
+        self.items.extend(new_items)
         self.count = len(self.items)
         self.new_videos = self.count - current
-        if len(entries) < self.batch_size or self.new_videos == 0:
-            self.has_more = False
+        self._next_start += self.batch_size
+        self.has_more = has_more
 
     def load_about(self):
         self.has_more = False
@@ -530,8 +558,8 @@ class ChannelTabResult:
         self.load()
         return self.new_videos > 0
 
-    def get_display_titles(self):
-        return [self.get_display_title(item) for item in self.items]
+    def get_display_titles(self, start=0):
+        return [self.get_display_title(item) for item in self.items[start:]]
 
     def get_display_title(self, item):
         if item["type"] == "video":
@@ -556,10 +584,6 @@ class ChannelTabResult:
         else:
             parts = [item["title"]]
         return ", ".join([part for part in parts if part])
-
-    def get_last_titles(self):
-        titles = self.get_display_titles()
-        return titles[len(titles) - self.new_videos : len(titles)]
 
     def get_id(self, n):
         return self.items[n].get("id")
@@ -671,135 +695,61 @@ class Search:
             )
 
     async def init_async(self):
-        try:
-            result = await self.search.next()
-        except TypeError:
-            result = {"result": []}  # Return an empty result
-        await self.parse_results(result)
+        await self.parse_results(await self.search.next())
         return self
 
     async def parse_results(self, result):
-        items = result.get("result", [])
-        if self.filter == SEARCH_FILTER_PLAYLIST:
-            for item in items:
-                video_count_str = item.get("videoCount", "0")
+        filtered_type = {
+            SEARCH_FILTER_PLAYLIST: "playlist",
+            SEARCH_FILTER_CHANNEL: "channel",
+        }.get(self.filter)
+        for item in result.get("result") or ():
+            if not isinstance(item, dict):
+                continue
+            item_type = filtered_type or item.get("type", "video")
+            channel = item.get("channel")
+            if not isinstance(channel, dict):
+                channel = {}
+            title = item.get("title")
+            url = item.get("link")
+            data = {
+                "type": item_type,
+                "title": title or _("غير معروف"),
+                "url": url,
+                "duration": None,
+                "channel": {"name": channel.get("name"), "url": channel.get("link")},
+                "views": None,
+            }
+            if item_type == "playlist":
                 try:
-                    video_count = int(video_count_str.split(" ")[0])
+                    data["elements"] = int(str(item.get("videoCount")).split()[0])
                 except ValueError, IndexError:
-                    video_count = 0
-                self.count += 1
-                self.results[self.count] = {
-                    "type": "playlist",
-                    "title": item.get("title"),
-                    "url": item.get("link"),
-                    "duration": None,
-                    "elements": video_count,
-                    "channel": {
-                        "name": item.get("channel", {}).get("name"),
-                        "url": item.get("channel", {}).get("link"),
-                    },
-                    "views": None,
-                }
-        elif self.filter == SEARCH_FILTER_CHANNEL:
-            for item in items:
-                self.count += 1
-                title = (
-                    item.get("title")
-                    or item.get("channel", {}).get("name")
-                    or _("غير معروف")
+                    data["elements"] = 0
+            elif item_type == "channel":
+                data["title"] = title or channel.get("name") or data["title"]
+                data["url"] = url or _absolute_youtube_url(
+                    None, "channel", item.get("id")
                 )
-                channel_url = item.get("link")
-                channel_id = item.get("id")
-                if not channel_url and channel_id:
-                    channel_url = f"https://www.youtube.com/channel/{channel_id}"
-                self.results[self.count] = {
-                    "type": "channel",
-                    "title": title,
-                    "url": channel_url,
-                    "duration": None,
-                    "elements": item.get("videoCount"),
-                    "subscribers": item.get("subscribers"),
-                    "channel": {
-                        "name": title,
-                        "url": channel_url,
-                    },
-                    "views": None,
-                }
-        else:  # VideosSearch, CustomSearch (filters 0, 1, 2, 3)
-            for item in items:
-                item_type = item.get("type", "video")
-                if item_type == "playlist":
-                    video_count_str = item.get("videoCount", "0")
-                    try:
-                        video_count = int(video_count_str.split(" ")[0])
-                    except ValueError, IndexError:
-                        video_count = 0
-                    self.count += 1
-                    self.results[self.count] = {
-                        "type": "playlist",
-                        "title": item.get("title"),
-                        "url": item.get("link"),
-                        "duration": None,
-                        "elements": video_count,
-                        "channel": {
-                            "name": item.get("channel", {}).get("name"),
-                            "url": item.get("channel", {}).get("link"),
-                        },
-                        "views": None,
-                    }
-                elif item_type == "channel":
-                    self.count += 1
-                    title = (
-                        item.get("title")
-                        or item.get("channel", {}).get("name")
-                        or _("غير معروف")
-                    )
-                    channel_url = item.get("link")
-                    channel_id = item.get("id")
-                    if not channel_url and channel_id:
-                        channel_url = f"https://www.youtube.com/channel/{channel_id}"
-                    self.results[self.count] = {
-                        "type": "channel",
-                        "title": title,
-                        "url": channel_url,
-                        "duration": None,
-                        "elements": item.get("videoCount"),
-                        "subscribers": item.get("subscribers"),
-                        "channel": {
-                            "name": title,
-                            "url": channel_url,
-                        },
-                        "views": None,
-                    }
-                else:
-                    self.count += 1
-                    view_count = item.get("viewCount")
-                    if isinstance(view_count, dict):
-                        views = view_count.get("short") or view_count.get("text")
-                    else:
-                        views = (
-                            view_count
-                            if view_count is not None
-                            else item.get("view_count")
-                        )
-
-                    self.results[self.count] = {
-                        "type": "video",
-                        "title": item.get("title"),
-                        "url": item.get("link"),
-                        "duration": item.get(
-                            "duration"
-                        ),  # in seconds or formatted string
-                        "uploadDate": item.get("publishedTime"),
-                        "elements": None,
-                        "channel": {
-                            "name": item.get("channel", {}).get("name"),
-                            "url": item.get("channel", {}).get("link"),
-                        },
-                        "views": views,
-                        "audio_stream": None,
-                        "video_stream": None,
-                    }
+                data["elements"] = item.get("videoCount")
+                data["subscribers"] = item.get("subscribers")
+                data["channel"] = {"name": data["title"], "url": data["url"]}
+            else:
+                views = item.get("viewCount")
+                if isinstance(views, dict):
+                    views = views.get("short") or views.get("text")
+                elif views is None:
+                    views = item.get("view_count")
+                data.update(
+                    type="video",
+                    duration=item.get("duration"),
+                    uploadDate=item.get("publishedTime"),
+                    elements=None,
+                    views=views,
+                    audio_stream=None,
+                    video_stream=None,
+                )
+            self.count += 1
+            self.results[self.count] = data
 
     def _format_item_title(self, data):
         cached = data.get("_display_title")
@@ -867,17 +817,15 @@ class Search:
     def set_stream(self, number, stream, audio_mode=False):
         self.results[number + 1][stream_key(audio_mode)] = stream
 
+    @property
+    def has_more(self):
+        return bool(self.search.continuationKey)
+
     async def load_more(self):
-        if not self.search.continuationKey:  # Check if there are more results
+        if not self.has_more:
             return False
-
-        try:
-            result = await self.search.next()
-        except TypeError:
-            return False
-
         current = self.count
-        await self.parse_results(result)
+        await self.parse_results(await self.search.next())
         self.new_videos = self.count - current
         return True
 

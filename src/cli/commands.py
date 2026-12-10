@@ -381,8 +381,9 @@ def cmd_likes(args, emitter):
 def cmd_channel(args, emitter):
     result = ChannelTabResult(args.url, tab=args.tab)
     for _page in range(max(0, args.pages - 1)):
-        if not result.load_more():
+        if not result.has_more:
             break
+        result.load_more()
     emitter.result(
         _serialize_results(result),
         _display_lines(result) or [_("لا توجد عناصر.")],

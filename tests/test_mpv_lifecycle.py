@@ -5,6 +5,7 @@ from unittest.mock import Mock
 
 import pytest
 
+import runtime_dlls
 from media_player import mpv_backend
 from media_player.mpv_backend import MpvEvent, MpvEventEndFile, MpvMediaPlayer, State
 
@@ -120,19 +121,33 @@ def test_shutdown_leaves_handle_alive_until_event_loop_exits(monkeypatch):
     lib.mpv_terminate_destroy.assert_called_once_with(1)
 
 
-def test_dll_extraction_only_publishes_the_complete_file(tmp_path, monkeypatch):
+@pytest.mark.parametrize("previous", [None, b"outdated dll"])
+def test_dll_extraction_only_publishes_the_complete_file(
+    tmp_path, monkeypatch, previous
+):
     dll_path = tmp_path / "libmpv-2.dll"
+    if previous is not None:
+        dll_path.write_bytes(previous)
     with zipfile.ZipFile(tmp_path / "libmpv-2.dll.zip", "w") as archive:
         archive.writestr(dll_path.name, b"bundled binary")
 
     def copy(source, destination):
         destination.write(source.read(1))
         destination.flush()
-        assert not dll_path.exists()
+        if previous is None:
+            assert not dll_path.exists()
+        else:
+            assert dll_path.read_bytes() == previous
         destination.write(source.read())
 
-    monkeypatch.setattr(mpv_backend.shutil, "copyfileobj", copy)
+    monkeypatch.setattr(runtime_dlls.shutil, "copyfileobj", copy)
 
     assert mpv_backend._extract_mpv_dll(tmp_path) == dll_path
     assert dll_path.read_bytes() == b"bundled binary"
     assert list(tmp_path.glob("*.tmp")) == []
+    monkeypatch.setattr(
+        runtime_dlls.shutil,
+        "copyfileobj",
+        Mock(side_effect=AssertionError("Matching DLL should not be extracted again")),
+    )
+    assert mpv_backend._extract_mpv_dll(tmp_path) == dll_path

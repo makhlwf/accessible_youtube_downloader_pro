@@ -3,17 +3,13 @@ from __future__ import annotations
 import ctypes
 import locale
 import logging
-import os
-import shutil
 import sys
 import threading
 import time
-import zipfile
 from collections.abc import Iterator
 from ctypes.util import find_library
 from enum import IntEnum
 from pathlib import Path
-from tempfile import NamedTemporaryFile
 from typing import Any, ClassVar
 
 from runtime_dlls import (
@@ -21,6 +17,7 @@ from runtime_dlls import (
     machine_name,
     pe_imported_dlls,
     pe_machine,
+    prepare_bundled_mpv,
     runtime_roots,
 )
 
@@ -152,46 +149,10 @@ def _bundle_root() -> Path:
 
 
 def _extract_mpv_dll(root: Path) -> Path | None:
-    dll_path = root / "libmpv-2.dll"
-    if dll_path.exists():
-        return dll_path
-
-    archive_path = root / "libmpv-2.dll.zip"
-    if not archive_path.exists():
-        return None
-
-    temporary_path = None
     try:
-        with zipfile.ZipFile(archive_path) as archive:
-            member = next(
-                (
-                    name
-                    for name in archive.namelist()
-                    if Path(name).name.lower() == "libmpv-2.dll"
-                ),
-                None,
-            )
-            if member is None:
-                raise MPVError("libmpv-2.dll.zip does not contain libmpv-2.dll.")
-            with (
-                archive.open(member) as source,
-                NamedTemporaryFile(dir=root, suffix=".tmp", delete=False) as target,
-            ):
-                temporary_path = Path(target.name)
-                shutil.copyfileobj(source, target)
-        try:
-            os.replace(temporary_path, dll_path)
-        except PermissionError:
-            # Another instance may have published and loaded the DLL first.
-            if not dll_path.is_file():
-                raise
-    except (OSError, zipfile.BadZipFile) as exc:
-        raise MPVError("Unable to extract libmpv-2.dll from bundled archive.") from exc
-    finally:
-        if temporary_path is not None:
-            temporary_path.unlink(missing_ok=True)
-
-    return dll_path if dll_path.exists() else None
+        return prepare_bundled_mpv(root)
+    except RuntimeError as exc:
+        raise MPVError(str(exc)) from exc
 
 
 def _mpv_candidates() -> Iterator[Path]:

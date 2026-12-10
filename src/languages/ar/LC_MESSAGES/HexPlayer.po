@@ -5339,3 +5339,17 @@ msgstr "هل تريد إزالة جميع العناصر من قائمة انت�
 msgid "Download queue cleared."
 msgstr "تم مسح قائمة انتظار التنزيل."
 
+#, python-brace-format
+msgid "More items loaded: {count}."
+msgstr "تم تحميل المزيد من العناصر: {count}."
+
+#, python-brace-format
+msgid "Last page loaded. Items added: {count}."
+msgstr "تم تحميل الصفحة الأخيرة. عدد العناصر المضافة: {count}."
+
+msgid "Could not load more items. Use Load more to retry."
+msgstr "تعذر تحميل المزيد من العناصر. استخدم زر تحميل المزيد لإعادة المحاولة."
+
+msgid "No items on this page. Load more to continue."
+msgstr "لا توجد عناصر في هذه الصفحة. استخدم زر تحميل المزيد للمتابعة."
+

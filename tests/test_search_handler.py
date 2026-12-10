@@ -1,4 +1,5 @@
-from unittest.mock import AsyncMock, patch
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -27,34 +28,47 @@ async def test_suggestions_use_platform_region(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_playlist_result_init_async():
+async def test_playlist_result_loads_and_appends_continuations():
     url = "https://youtube.com/playlist?list=123"
-    playlist_data = {
-        "title": "Test Playlist",
-        "videos": [
-            {
-                "id": "vid1",
-                "title": "Video 1",
-                "link": "https://youtube.com/watch?v=vid1",
-                "duration": "01:00",
-                "channel": {
-                    "name": "Channel 1",
-                    "link": "https://youtube.com/channel/c1",
-                },
-            }
-        ],
+    track = {
+        "id": "vid1",
+        "title": "Video 1",
+        "link": "https://youtube.com/watch?v=vid1",
+        "duration": "01:00",
+        "channel": {"name": "Channel 1", "link": "https://youtube.com/channel/c1"},
     }
+    with patch("youtube_browser.search_handler.Playlist") as playlist_type:
+        client = playlist_type.return_value
+        client.videos = []
+        client.info = {"info": {"title": "Test Playlist"}}
 
-    with patch("youtube_browser.search_handler.Playlist") as MockPlaylist:
-        MockPlaylist.getVideos = AsyncMock(return_value=playlist_data)
+        async def fetch_page():
+            client.hasMoreVideos = not client.videos
+            if client.hasMoreVideos:
+                client.videos.append(track)
+            else:
+                client.videos.extend([track, {"id": "vid2", "title": "Video 2"}])
 
+        client.get_next_videos = AsyncMock(side_effect=fetch_page)
         res = PlaylistResult(url)
         await res.init_async()
 
         assert res.title == "Test Playlist"
-        assert len(res.videos) == 1
-        assert res.videos[0]["title"] == "Video 1"
+        assert res.count == 1
+        assert res.has_more
         assert res.get_url(0) == "https://youtube.com/watch?v=vid1"
+        res.set_stream(0, "cached", audio_mode=True)
+        assert await res.load_more()
+        assert res.count == 3
+        assert [res.get_id(index) for index in range(res.count)] == [
+            "vid1",
+            "vid1",
+            "vid2",
+        ]
+        assert res.get_stream(0, audio_mode=True) == "cached"
+        assert not res.has_more
+        assert not await res.load_more()
+        assert client.get_next_videos.await_count == 2
 
 
 @pytest.mark.asyncio
@@ -86,8 +100,10 @@ async def test_playlist_result_falls_back_to_yt_dlp(monkeypatch):
 
     monkeypatch.setattr("youtube_browser.search_handler.utils.YoutubeDL", FakeYDL)
 
-    with patch("youtube_browser.search_handler.Playlist") as MockPlaylist:
-        MockPlaylist.getVideos = AsyncMock(side_effect=TypeError("bad playlist"))
+    with patch("youtube_browser.search_handler.Playlist") as playlist_type:
+        playlist_type.return_value.get_next_videos = AsyncMock(
+            side_effect=TypeError("bad playlist")
+        )
 
         res = PlaylistResult("https://youtube.com/playlist?list=123")
         await res.init_async()
@@ -96,6 +112,111 @@ async def test_playlist_result_falls_back_to_yt_dlp(monkeypatch):
         assert res.count == 1
         assert res.get_url(0) == "https://www.youtube.com/watch?v=fallback1"
         assert res.get_channel(0)["url"] == "https://youtube.com/channel/fallback"
+
+
+def mock_flat_pages(monkeypatch, pages):
+    ydl = MagicMock()
+    ydl.return_value.__enter__.return_value.extract_info.side_effect = pages
+    monkeypatch.setattr("youtube_browser.search_handler.utils.YoutubeDL", ydl)
+    return ydl
+
+
+def requested_ranges(ydl):
+    return [
+        (call.args[0]["playliststart"], call.args[0]["playlistend"])
+        for call in ydl.call_args_list
+    ]
+
+
+@pytest.mark.asyncio
+async def test_playlist_fallback_pages_past_100_raw_entries(monkeypatch):
+    first_track = {"id": "first", "title": "First video"}
+    next_track = {"id": "later", "title": "Later video"}
+    ydl = mock_flat_pages(
+        monkeypatch,
+        [
+            {
+                "entries": [first_track, None, next_track],
+                "requested_entries": [1, 50, 101],
+            },
+            {"entries": [next_track, first_track], "requested_entries": [101, 125]},
+        ],
+    )
+    with patch("youtube_browser.search_handler.Playlist") as playlist_type:
+        playlist_type.return_value.get_next_videos = AsyncMock(
+            side_effect=RuntimeError("unavailable")
+        )
+        playlist = await PlaylistResult(
+            "https://youtube.com/playlist?list=123"
+        ).init_async()
+
+    assert playlist.count == 1
+    assert playlist.has_more
+    assert await playlist.load_more()
+    assert [playlist.get_id(index) for index in range(playlist.count)] == [
+        "first",
+        "later",
+        "first",
+    ]
+    assert not playlist.has_more
+    assert not await playlist.load_more()
+    assert requested_ranges(ydl) == [(1, 101), (101, 201)]
+
+
+def test_channel_paging_advances_past_hidden_and_duplicate_entries(monkeypatch):
+    first_entry = {"id": "first", "title": "First video"}
+    late_entry = {"id": "later", "title": "Later video"}
+    ydl = mock_flat_pages(
+        monkeypatch,
+        [
+            {"entries": [first_entry], "playlist_count": 70},
+            {
+                "entries": [first_entry, None, late_entry],
+                "requested_entries": [31, 40, 61],
+            },
+            None,
+            {"entries": [late_entry], "requested_entries": [61]},
+        ],
+    )
+    result = ChannelTabResult("https://www.youtube.com/channel/UC123", "videos")
+    assert result.count == 1
+    assert result.has_more
+    assert not result.load_more()
+    assert result.has_more
+    with pytest.raises(RuntimeError):
+        result.load_more()
+    assert result.has_more
+    assert result.count == 1
+    assert result.load_more()
+    assert result.get_id(1) == "later"
+    assert not result.has_more
+    assert not result.load_more()
+    assert requested_ranges(ydl) == [(1, 31), (31, 61), (61, 91), (61, 91)]
+
+
+def test_cli_channel_continues_past_an_empty_display_page(monkeypatch):
+    from cli.commands import cmd_channel
+
+    first = {"id": "first", "title": "First video"}
+    last = {"id": "last", "title": "Last video"}
+    ydl = mock_flat_pages(
+        monkeypatch,
+        [
+            {"entries": [first], "playlist_count": 61},
+            {"entries": [first], "playlist_count": 61},
+            {"entries": [last]},
+        ],
+    )
+    args = SimpleNamespace(
+        url="https://www.youtube.com/channel/UC123", tab="videos", pages=4
+    )
+    emitter = MagicMock()
+
+    assert cmd_channel(args, emitter) == 0
+
+    items, _ = emitter.result.call_args.args
+    assert [item["title"] for item in items] == ["First video", "Last video"]
+    assert requested_ranges(ydl) == [(1, 31), (31, 61), (61, 91)]
 
 
 def test_simple_result():
@@ -692,6 +813,40 @@ async def test_search_custom_filter_polymorphic_parsing():
         assert search.get_type(0) == "playlist"
         assert search.get_type(1) == "channel"
         assert search.get_type(2) == "video"
+
+
+@pytest.mark.asyncio
+async def test_playlist_search_continues_after_fetch_error_with_optional_metadata():
+    with patch("youtube_browser.search_handler.PlaylistsSearch") as playlist_type:
+        client = playlist_type.return_value
+        client.continuationKey = "next-page"
+        client.next = AsyncMock(
+            side_effect=[
+                {"result": []},
+                TypeError("invalid response"),
+                {
+                    "result": [
+                        {
+                            "title": "Second page playlist",
+                            "link": "https://www.youtube.com/playlist?list=123",
+                            "videoCount": None,
+                            "channel": None,
+                        }
+                    ]
+                },
+            ]
+        )
+        search = await Search("playlists", filter="playlist").init_async()
+        assert search.has_more
+        with pytest.raises(TypeError, match="invalid response"):
+            await search.load_more()
+        assert search.has_more
+        assert await search.load_more()
+        assert search.new_videos == 1
+        assert search.get_last_titles()[0].startswith("Second page playlist")
+        client.continuationKey = None
+        assert not search.has_more
+        assert not await search.load_more()
 
 
 def test_cli_cmd_search_filters():

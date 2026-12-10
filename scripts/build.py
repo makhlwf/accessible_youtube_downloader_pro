@@ -9,7 +9,6 @@ import subprocess
 import sys
 import tarfile
 import tomllib
-import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -34,25 +33,14 @@ def ensure_mpv_runtime():
         if shutil.which("dpkg") and not shutil.which("dpkg-deb"):
             raise RuntimeError("Required Linux build command not found: dpkg-deb")
         return
-    mpv_dll = SRC_DIR / "libmpv-2.dll"
-    mpv_archive = SRC_DIR / "libmpv-2.dll.zip"
-    if not mpv_dll.exists():
-        if not mpv_archive.exists():
-            raise RuntimeError("libmpv-2.dll or libmpv-2.dll.zip is required to build")
-        print("Extracting libmpv-2.dll from bundled archive...")
-        with zipfile.ZipFile(mpv_archive) as archive:
-            member = next(
-                (
-                    name
-                    for name in archive.namelist()
-                    if os.path.basename(name).lower() == "libmpv-2.dll"
-                ),
-                None,
-            )
-            if member is None:
-                raise RuntimeError("libmpv-2.dll.zip does not contain libmpv-2.dll")
-            with archive.open(member) as source, mpv_dll.open("wb") as target:
-                shutil.copyfileobj(source, target)
+    sys.path.insert(0, str(ROOT / "src"))
+    try:
+        from runtime_dlls import prepare_bundled_mpv
+    finally:
+        sys.path.pop(0)
+
+    if prepare_bundled_mpv(SRC_DIR) is None:
+        raise RuntimeError("libmpv-2.dll or libmpv-2.dll.zip is required to build")
 
 
 def executable_name(name):

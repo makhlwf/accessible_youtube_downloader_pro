@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-09 14:56+0200\n"
+"POT-Creation-Date: 2026-12-10 17:45+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -87,13 +87,13 @@ msgstr ""
 #: src/app_runtime/dependencies.py:565 src/gui/comments_dialog.py:13
 #: src/gui/comments_dialog.py:47 src/gui/subscriptions_dialog.py:98
 #: src/media_player/text.py:64 src/youtube_backend/comments.py:28
-#: src/youtube_browser/search_handler.py:161
-#: src/youtube_browser/search_handler.py:261
-#: src/youtube_browser/search_handler.py:496
-#: src/youtube_browser/search_handler.py:709
-#: src/youtube_browser/search_handler.py:755
-#: src/youtube_browser/search_handler.py:810
-#: src/youtube_browser/search_handler.py:823
+#: src/youtube_browser/search_handler.py:162
+#: src/youtube_browser/search_handler.py:294
+#: src/youtube_browser/search_handler.py:307
+#: src/youtube_browser/search_handler.py:524
+#: src/youtube_browser/search_handler.py:717
+#: src/youtube_browser/search_handler.py:760
+#: src/youtube_browser/search_handler.py:773
 msgid "غير معروف"
 msgstr ""
 
@@ -663,7 +663,7 @@ msgstr ""
 msgid "{author}: {content}"
 msgstr ""
 
-#: src/cli/commands.py:334 src/cli/commands.py:439
+#: src/cli/commands.py:334 src/cli/commands.py:440
 #, python-brace-format
 msgid "رمز المتابعة: {token}"
 msgstr ""
@@ -698,129 +698,129 @@ msgstr ""
 msgid "لا"
 msgstr ""
 
-#: src/cli/commands.py:388 src/youtube_music/base_view.py:58
+#: src/cli/commands.py:389 src/youtube_music/base_view.py:58
 msgid "لا توجد عناصر."
 msgstr ""
 
-#: src/cli/commands.py:398
+#: src/cli/commands.py:399
 msgid "قائمة التشغيل فارغة."
 msgstr ""
 
-#: src/cli/commands.py:422 src/cli/commands.py:464
+#: src/cli/commands.py:423 src/cli/commands.py:465
 #, python-brace-format
 msgid "{title} — {channel}"
 msgstr ""
 
-#: src/cli/commands.py:440
+#: src/cli/commands.py:441
 msgid "الخلاصة فارغة."
 msgstr ""
 
-#: src/cli/commands.py:449
+#: src/cli/commands.py:450
 msgid "لا توجد مقاطع قصيرة."
 msgstr ""
 
-#: src/cli/commands.py:460 src/cli/commands.py:469
+#: src/cli/commands.py:461 src/cli/commands.py:470
 msgid "السجل فارغ."
 msgstr ""
 
-#: src/cli/commands.py:476
+#: src/cli/commands.py:477
 #, python-brace-format
 msgid "{title} — {url}"
 msgstr ""
 
-#: src/cli/commands.py:479
+#: src/cli/commands.py:480
 msgid "لا توجد مفضلات."
 msgstr ""
 
-#: src/cli/commands.py:493
+#: src/cli/commands.py:494
 msgid "تمت الإضافة إلى المفضلة."
 msgstr ""
 
-#: src/cli/commands.py:499
+#: src/cli/commands.py:500
 msgid "تمت الإزالة من المفضلة."
 msgstr ""
 
-#: src/cli/commands.py:505
+#: src/cli/commands.py:506
 msgid "لا يوجد سجل بحث."
 msgstr ""
 
-#: src/cli/commands.py:511
+#: src/cli/commands.py:512
 msgid "تم مسح سجل البحث."
 msgstr ""
 
-#: src/cli/commands.py:519 src/cli/commands.py:554
+#: src/cli/commands.py:520 src/cli/commands.py:555
 #, python-brace-format
 msgid "{key} = {value}"
 msgstr ""
 
-#: src/cli/commands.py:527
+#: src/cli/commands.py:528
 #, python-brace-format
 msgid "مفتاح إعداد غير معروف: {key}"
 msgstr ""
 
-#: src/cli/commands.py:537
+#: src/cli/commands.py:538
 #, python-brace-format
 msgid "قيمة الإعداد غير صالحة: {key}"
 msgstr ""
 
-#: src/cli/commands.py:545
+#: src/cli/commands.py:546
 #, python-brace-format
 msgid "تم ضبط {key} = {value}"
 msgstr ""
 
-#: src/cli/commands.py:577
+#: src/cli/commands.py:578
 msgid "لم يتم ضبط ملف كوكيز."
 msgstr ""
 
-#: src/cli/commands.py:579
+#: src/cli/commands.py:580
 #, python-brace-format
 msgid "ملف الكوكيز مضبوط: {path}"
 msgstr ""
 
-#: src/cli/commands.py:581
+#: src/cli/commands.py:582
 #, python-brace-format
 msgid "ملف الكوكيز مضبوط لكنه غير موجود: {path}"
 msgstr ""
 
-#: src/cli/commands.py:590
+#: src/cli/commands.py:591
 #, python-brace-format
 msgid "ملف الكوكيز غير موجود: {path}"
 msgstr ""
 
-#: src/cli/commands.py:596
+#: src/cli/commands.py:597
 msgid "تم ضبط ملف الكوكيز."
 msgstr ""
 
-#: src/cli/commands.py:603
+#: src/cli/commands.py:604
 msgid "تم مسح ملف الكوكيز."
 msgstr ""
 
-#: src/cli/commands.py:610
+#: src/cli/commands.py:611
 msgid "واي تي دي إل بي"
 msgstr ""
 
-#: src/cli/commands.py:611
+#: src/cli/commands.py:612
 msgid "دينو"
 msgstr ""
 
-#: src/cli/commands.py:612
+#: src/cli/commands.py:613
 msgid "مكتبة YouTube.js"
 msgstr ""
 
-#: src/cli/commands.py:613
+#: src/cli/commands.py:614
 msgid "مولد رموز POT"
 msgstr ""
 
-#: src/cli/commands.py:616
+#: src/cli/commands.py:617
 #, python-brace-format
 msgid "{name}: {version}"
 msgstr ""
 
-#: src/cli/commands.py:617
+#: src/cli/commands.py:618
 msgid "غير مثبت"
 msgstr ""
 
-#: src/cli/commands.py:640
+#: src/cli/commands.py:641
 msgid "حدد مكوناً للتحديث: --ytdlp أو --deno أو --youtubei أو --pot أو --all"
 msgstr ""
 
@@ -1038,31 +1038,31 @@ msgstr ""
 
 #: src/gui/auto_detect_dialog.py:19 src/gui/auto_detect_dialog.py:57
 #: src/gui/auto_detect_dialog.py:104 src/gui/search_dialog.py:82
-#: src/youtube_browser/search_handler.py:236
-#: src/youtube_browser/search_handler.py:548
-#: src/youtube_browser/search_handler.py:825
+#: src/youtube_browser/search_handler.py:253
+#: src/youtube_browser/search_handler.py:267
+#: src/youtube_browser/search_handler.py:576
+#: src/youtube_browser/search_handler.py:775
 msgid "قائمة تشغيل"
 msgstr ""
 
 #: src/gui/auto_detect_dialog.py:21 src/gui/channel_actions.py:56
-#: src/gui/channel_actions.py:109 src/gui/channel_dialog.py:26
+#: src/gui/channel_actions.py:109 src/gui/channel_dialog.py:25
 #: src/gui/subscriptions_dialog.py:120 src/media_player/media_gui.py:436
 #: src/media_player/media_gui.py:461 src/media_player/media_gui.py:1638
-#: src/media_player/media_gui.py:2823 src/youtube_browser/search_handler.py:410
-#: src/youtube_browser/search_handler.py:420
-#: src/youtube_browser/search_handler.py:454
-#: src/youtube_browser/search_handler.py:555
-#: src/youtube_browser/search_handler.py:831
+#: src/media_player/media_gui.py:2823 src/youtube_browser/search_handler.py:447
+#: src/youtube_browser/search_handler.py:482
+#: src/youtube_browser/search_handler.py:583
+#: src/youtube_browser/search_handler.py:781
 msgid "قناة"
 msgstr ""
 
 #: src/gui/auto_detect_dialog.py:23 src/gui/auto_detect_dialog.py:59
-#: src/gui/channel_dialog.py:181 src/gui/channel_dialog.py:504
+#: src/gui/channel_dialog.py:183 src/gui/channel_dialog.py:464
 #: src/gui/download_dialog.py:57 src/gui/favorites.py:150
 #: src/gui/favorites.py:302 src/gui/history.py:216 src/gui/history.py:276
-#: src/gui/playlist_dialog.py:135 src/gui/playlist_dialog.py:359
+#: src/gui/playlist_dialog.py:141 src/gui/playlist_dialog.py:372
 #: src/media_player/media_gui.py:202 src/media_player/media_gui.py:1560
-#: src/youtube_browser/browser.py:130 src/youtube_browser/browser.py:577
+#: src/youtube_browser/browser.py:131 src/youtube_browser/browser.py:586
 msgid "فيديو"
 msgstr ""
 
@@ -1078,23 +1078,23 @@ msgid ""
 "المطلوب"
 msgstr ""
 
-#: src/gui/auto_detect_dialog.py:51 src/gui/channel_dialog.py:58
-#: src/gui/channel_dialog.py:191 src/gui/download_dialog.py:43
+#: src/gui/auto_detect_dialog.py:51 src/gui/channel_dialog.py:60
+#: src/gui/channel_dialog.py:193 src/gui/download_dialog.py:43
 #: src/gui/download_dialog.py:67 src/gui/favorites.py:29
 #: src/gui/favorites.py:160 src/gui/history.py:33 src/gui/history.py:226
-#: src/gui/playlist_dialog.py:32 src/gui/playlist_dialog.py:145
+#: src/gui/playlist_dialog.py:38 src/gui/playlist_dialog.py:151
 #: src/gui/update_check_dialog.py:48 src/media_player/media_gui.py:211
-#: src/media_player/media_gui.py:1569 src/youtube_browser/browser.py:72
-#: src/youtube_browser/browser.py:140 src/youtube_music/base_view.py:118
+#: src/media_player/media_gui.py:1569 src/youtube_browser/browser.py:73
+#: src/youtube_browser/browser.py:141 src/youtube_music/base_view.py:118
 msgid "تنزيل"
 msgstr ""
 
-#: src/gui/auto_detect_dialog.py:52 src/gui/channel_dialog.py:57
-#: src/gui/channel_dialog.py:173 src/gui/channel_dialog.py:574
+#: src/gui/auto_detect_dialog.py:52 src/gui/channel_dialog.py:59
+#: src/gui/channel_dialog.py:175 src/gui/channel_dialog.py:534
 #: src/gui/favorites.py:28 src/gui/favorites.py:141 src/gui/history.py:207
-#: src/gui/link_dlg.py:25 src/gui/playlist_dialog.py:31
-#: src/gui/playlist_dialog.py:126 src/media_player/media_gui.py:1553
-#: src/youtube_browser/browser.py:121 src/youtube_music/base_view.py:97
+#: src/gui/link_dlg.py:25 src/gui/playlist_dialog.py:37
+#: src/gui/playlist_dialog.py:132 src/media_player/media_gui.py:1553
+#: src/youtube_browser/browser.py:122 src/youtube_music/base_view.py:97
 msgid "تشغيل"
 msgstr ""
 
@@ -1102,12 +1102,12 @@ msgstr ""
 msgid "فتح..."
 msgstr ""
 
-#: src/gui/auto_detect_dialog.py:114 src/gui/channel_dialog.py:410
-#: src/gui/channel_dialog.py:433 src/gui/favorites.py:113
+#: src/gui/auto_detect_dialog.py:114 src/gui/channel_dialog.py:370
+#: src/gui/channel_dialog.py:393 src/gui/favorites.py:113
 #: src/gui/favorites.py:130 src/gui/history.py:165 src/gui/home_screen.py:652
-#: src/gui/home_screen.py:736 src/gui/playlist_dialog.py:252
-#: src/gui/playlist_dialog.py:266 src/media_player/media_gui.py:3010
-#: src/youtube_browser/browser.py:454 src/youtube_browser/browser.py:491
+#: src/gui/home_screen.py:736 src/gui/playlist_dialog.py:262
+#: src/gui/playlist_dialog.py:278 src/media_player/media_gui.py:3010
+#: src/youtube_browser/browser.py:457 src/youtube_browser/browser.py:494
 #: src/youtube_music/playback.py:43 src/youtube_music/playback.py:109
 msgid "جاري التشغيل"
 msgstr ""
@@ -1171,136 +1171,121 @@ msgstr ""
 msgid "Opening live broadcast {title}."
 msgstr ""
 
-#: src/gui/channel_dialog.py:41
+#: src/gui/channel_dialog.py:40
 msgid "العناصر: "
 msgstr ""
 
 #: src/gui/channel_dialog.py:51 src/gui/comments_dialog.py:195
+#: src/gui/playlist_dialog.py:33
 msgid "تحميل المزيد"
 msgstr ""
 
-#: src/gui/channel_dialog.py:54
+#: src/gui/channel_dialog.py:56
 msgid "Subscribe to Channel (Ctrl+Shift+A)"
 msgstr ""
 
-#: src/gui/channel_dialog.py:56
+#: src/gui/channel_dialog.py:58
 msgid "Play Live Broadcast (Ctrl+Shift+J)"
 msgstr ""
 
-#: src/gui/channel_dialog.py:59 src/gui/playlist_dialog.py:33
+#: src/gui/channel_dialog.py:61 src/gui/playlist_dialog.py:39
 #: src/youtube_music/music_panel.py:59
 msgid "رجوع"
 msgstr ""
 
-#: src/gui/channel_dialog.py:175 src/gui/favorites.py:143
-#: src/gui/history.py:209 src/gui/playlist_dialog.py:128
-#: src/media_player/media_gui.py:1554 src/youtube_browser/browser.py:123
+#: src/gui/channel_dialog.py:177 src/gui/favorites.py:143
+#: src/gui/history.py:209 src/gui/playlist_dialog.py:134
+#: src/media_player/media_gui.py:1554 src/youtube_browser/browser.py:124
 msgid "التشغيل كمقطع صوتي"
 msgstr ""
 
-#: src/gui/channel_dialog.py:188 src/gui/channel_dialog.py:511
+#: src/gui/channel_dialog.py:190 src/gui/channel_dialog.py:471
 #: src/gui/download_dialog.py:57 src/gui/favorites.py:157
 #: src/gui/favorites.py:309 src/gui/history.py:223 src/gui/history.py:283
-#: src/gui/playlist_dialog.py:142 src/gui/playlist_dialog.py:366
+#: src/gui/playlist_dialog.py:148 src/gui/playlist_dialog.py:379
 #: src/media_player/media_gui.py:209 src/media_player/media_gui.py:1567
-#: src/youtube_browser/browser.py:137 src/youtube_browser/browser.py:584
+#: src/youtube_browser/browser.py:138 src/youtube_browser/browser.py:593
 msgid "صوت"
 msgstr ""
 
-#: src/gui/channel_dialog.py:194 src/gui/favorites.py:163
-#: src/gui/playlist_dialog.py:148 src/media_player/media_gui.py:213
-#: src/youtube_browser/browser.py:143
+#: src/gui/channel_dialog.py:196 src/gui/favorites.py:163
+#: src/gui/playlist_dialog.py:154 src/media_player/media_gui.py:213
+#: src/youtube_browser/browser.py:144
 msgid "التنزيل المباشر...\tctrl+d"
 msgstr ""
 
-#: src/gui/channel_dialog.py:199 src/gui/favorites.py:167
-#: src/gui/playlist_dialog.py:152 src/youtube_browser/browser.py:151
+#: src/gui/channel_dialog.py:201 src/gui/favorites.py:167
+#: src/gui/playlist_dialog.py:158 src/youtube_browser/browser.py:152
 msgid "فتح داخل التطبيق"
 msgstr ""
 
-#: src/gui/channel_dialog.py:201 src/gui/favorites.py:168
-#: src/gui/playlist_dialog.py:154 src/youtube_browser/browser.py:153
+#: src/gui/channel_dialog.py:203 src/gui/favorites.py:168
+#: src/gui/playlist_dialog.py:160 src/youtube_browser/browser.py:154
 msgid "فتح في المتصفح"
 msgstr ""
 
-#: src/gui/channel_dialog.py:203 src/gui/favorites.py:169
-#: src/gui/playlist_dialog.py:156 src/media_player/media_gui.py:1577
-#: src/youtube_browser/browser.py:155
+#: src/gui/channel_dialog.py:205 src/gui/favorites.py:169
+#: src/gui/playlist_dialog.py:162 src/media_player/media_gui.py:1577
+#: src/youtube_browser/browser.py:156
 msgid "الانتقال إلى القناة"
 msgstr ""
 
-#: src/gui/channel_dialog.py:205 src/gui/favorites.py:170
-#: src/gui/playlist_dialog.py:157 src/youtube_browser/browser.py:162
+#: src/gui/channel_dialog.py:207 src/gui/favorites.py:170
+#: src/gui/playlist_dialog.py:163 src/youtube_browser/browser.py:163
 msgid "تنزيل القناة"
 msgstr ""
 
-#: src/gui/channel_dialog.py:207 src/gui/favorites.py:171
-#: src/gui/history.py:229 src/gui/playlist_dialog.py:159
-#: src/media_player/media_gui.py:1576 src/youtube_browser/browser.py:163
+#: src/gui/channel_dialog.py:209 src/gui/favorites.py:171
+#: src/gui/history.py:229 src/gui/playlist_dialog.py:165
+#: src/media_player/media_gui.py:1576 src/youtube_browser/browser.py:164
 msgid "نسخ رابط المقطع"
 msgstr ""
 
-#: src/gui/channel_dialog.py:209 src/gui/favorites.py:173
-#: src/gui/history.py:230 src/gui/playlist_dialog.py:161
-#: src/media_player/media_gui.py:1578 src/youtube_browser/browser.py:165
+#: src/gui/channel_dialog.py:211 src/gui/favorites.py:173
+#: src/gui/history.py:230 src/gui/playlist_dialog.py:167
+#: src/media_player/media_gui.py:1578 src/youtube_browser/browser.py:166
 msgid "الفتح من خلال متصفح الإنترنت"
 msgstr ""
 
-#: src/gui/channel_dialog.py:267 src/gui/channel_dialog.py:284
-#: src/gui/channel_dialog.py:286
-msgid "تعذر تحميل القناة"
-msgstr ""
-
-#: src/gui/channel_dialog.py:274
+#: src/gui/channel_dialog.py:268 src/gui/channel_dialog.py:277
 msgid "جاري تحميل القناة"
 msgstr ""
 
-#: src/gui/channel_dialog.py:291 src/gui/channel_dialog.py:305
+#: src/gui/channel_dialog.py:270 src/gui/channel_dialog.py:287
+#: src/gui/channel_dialog.py:288
+msgid "تعذر تحميل القناة"
+msgstr ""
+
+#: src/gui/channel_dialog.py:292 src/gui/channel_dialog.py:307
 msgid "لا توجد عناصر متاحة"
 msgstr ""
 
-#: src/gui/channel_dialog.py:355 src/youtube_browser/browser.py:648
-msgid "جاري تحميل المزيد من النتائج"
-msgstr ""
-
-#: src/gui/channel_dialog.py:362
-msgid "تعذر تحميل المزيد"
-msgstr ""
-
-#: src/gui/channel_dialog.py:368
-msgid "لا توجد عناصر إضافية"
-msgstr ""
-
-#: src/gui/channel_dialog.py:378 src/youtube_browser/browser.py:692
-msgid "تم تحميل المزيد من نتائج البحث"
-msgstr ""
-
-#: src/gui/channel_dialog.py:413 src/gui/channel_dialog.py:436
+#: src/gui/channel_dialog.py:373 src/gui/channel_dialog.py:396
 #: src/gui/history.py:172 src/gui/home_screen.py:655 src/gui/home_screen.py:739
 #: src/media_player/media_gui.py:2998
 msgid "لا يمكن تشغيل الرابط"
 msgstr ""
 
-#: src/gui/channel_dialog.py:464 src/gui/favorites.py:278
-#: src/gui/history.py:326 src/gui/playlist_dialog.py:281
+#: src/gui/channel_dialog.py:424 src/gui/favorites.py:278
+#: src/gui/history.py:326 src/gui/playlist_dialog.py:293
 #: src/media_player/media_gui.py:1596 src/media_player/media_gui.py:2868
-#: src/youtube_browser/browser.py:616
+#: src/youtube_browser/browser.py:625
 msgid "جاري جلب الجودات المتاحة..."
 msgstr ""
 
-#: src/gui/channel_dialog.py:561 src/gui/favorites.py:250
-#: src/gui/history.py:347 src/gui/playlist_dialog.py:215
-#: src/media_player/media_gui.py:2808 src/youtube_browser/browser.py:639
+#: src/gui/channel_dialog.py:521 src/gui/favorites.py:250
+#: src/gui/history.py:347 src/gui/playlist_dialog.py:223
+#: src/media_player/media_gui.py:2808 src/youtube_browser/browser.py:648
 msgid "تم نسخ رابط المقطع بنجاح"
 msgstr ""
 
-#: src/gui/channel_dialog.py:561 src/gui/favorites.py:250
-#: src/gui/history.py:347 src/gui/playlist_dialog.py:215
-#: src/media_player/media_gui.py:2808 src/youtube_browser/browser.py:639
+#: src/gui/channel_dialog.py:521 src/gui/favorites.py:250
+#: src/gui/history.py:347 src/gui/playlist_dialog.py:223
+#: src/media_player/media_gui.py:2808 src/youtube_browser/browser.py:648
 msgid "اكتمال"
 msgstr ""
 
-#: src/gui/channel_dialog.py:574 src/youtube_browser/browser.py:759
+#: src/gui/channel_dialog.py:534 src/youtube_browser/browser.py:781
 msgid "فتح"
 msgstr ""
 
@@ -1591,7 +1576,7 @@ msgid "&Add to queue"
 msgstr ""
 
 #: src/gui/download_dialog.py:74 src/gui/download_dialog.py:91
-#: src/gui/download_dialog.py:252 src/youtube_browser/browser.py:148
+#: src/gui/download_dialog.py:252 src/youtube_browser/browser.py:149
 msgid "Download queue"
 msgstr ""
 
@@ -1885,12 +1870,12 @@ msgid "إلغاء التفضيل"
 msgstr ""
 
 #: src/gui/favorites.py:31 src/gui/history.py:36
-#: src/gui/subscriptions_dialog.py:34 src/youtube_browser/browser.py:77
+#: src/gui/subscriptions_dialog.py:34 src/youtube_browser/browser.py:78
 msgid "العودة إلى النافذة الرئيسية"
 msgstr ""
 
 #: src/gui/favorites.py:105 src/gui/history.py:372
-#: src/youtube_browser/browser.py:783
+#: src/youtube_browser/browser.py:805
 msgid "تم حذف الفيديو من قائمة المفضلة"
 msgstr ""
 
@@ -1906,12 +1891,12 @@ msgstr ""
 msgid "تحميل المزيد من السجل"
 msgstr ""
 
-#: src/gui/history.py:32 src/youtube_browser/browser.py:71
-#: src/youtube_browser/browser.py:759
+#: src/gui/history.py:32 src/youtube_browser/browser.py:72
+#: src/youtube_browser/browser.py:781
 msgid "تشغيل (enter)"
 msgstr ""
 
-#: src/gui/history.py:34 src/youtube_browser/browser.py:73
+#: src/gui/history.py:34 src/youtube_browser/browser.py:74
 msgid "تفضيل الفيديو"
 msgstr ""
 
@@ -1939,7 +1924,7 @@ msgstr ""
 msgid "تم تحميل السجل"
 msgstr ""
 
-#: src/gui/history.py:369 src/youtube_browser/browser.py:780
+#: src/gui/history.py:369 src/youtube_browser/browser.py:802
 msgid "تمت إضافة الفيديو إلى قائمة المفضلة"
 msgstr ""
 
@@ -1994,7 +1979,7 @@ msgstr ""
 msgid "Subscriptions feed"
 msgstr ""
 
-#: src/gui/home_screen.py:170 src/youtube_browser/browser.py:103
+#: src/gui/home_screen.py:170 src/youtube_browser/browser.py:104
 msgid "Download queue\tCtrl+Shift+Q"
 msgstr ""
 
@@ -2003,7 +1988,7 @@ msgid "فتح مجلد التنزيل\tctrl+p"
 msgstr ""
 
 #: src/gui/home_screen.py:185 src/media_player/media_gui.py:279
-#: src/youtube_browser/browser.py:100
+#: src/youtube_browser/browser.py:101
 msgid "الإعدادات...\talt+s"
 msgstr ""
 
@@ -2277,19 +2262,19 @@ msgstr ""
 msgid "مقطع صوتي"
 msgstr ""
 
-#: src/gui/playlist_dialog.py:29
+#: src/gui/playlist_dialog.py:30
 msgid "قائمة الفيديوهات: "
 msgstr ""
 
-#: src/gui/playlist_dialog.py:67
+#: src/gui/playlist_dialog.py:74
 msgid "جاري عرض قائمة التشغيل"
 msgstr ""
 
-#: src/gui/playlist_dialog.py:81
+#: src/gui/playlist_dialog.py:88
 msgid "لا توجد فيديوهات متاحة"
 msgstr ""
 
-#: src/gui/playlist_dialog.py:89
+#: src/gui/playlist_dialog.py:96
 msgid "حدث خطأ ما أثناء محاولة فتح قائمة التشغيل"
 msgstr ""
 
@@ -2312,6 +2297,33 @@ msgstr ""
 #: src/gui/quality_selection.py:17 src/media_player/media_gui.py:1139
 #: src/media_player/media_gui.py:1153
 msgid "ك.ب/ث"
+msgstr ""
+
+#: src/gui/result_pagination.py:70 src/gui/result_pagination.py:107
+#: src/youtube_browser/browser.py:693
+msgid "لا توجد عناصر إضافية"
+msgstr ""
+
+#: src/gui/result_pagination.py:73 src/youtube_browser/browser.py:656
+msgid "جاري تحميل المزيد من النتائج"
+msgstr ""
+
+#: src/gui/result_pagination.py:93 src/youtube_browser/browser.py:681
+msgid "Could not load more items. Use Load more to retry."
+msgstr ""
+
+#: src/gui/result_pagination.py:99
+#, python-brace-format
+msgid "More items loaded: {count}."
+msgstr ""
+
+#: src/gui/result_pagination.py:101
+#, python-brace-format
+msgid "Last page loaded. Items added: {count}."
+msgstr ""
+
+#: src/gui/result_pagination.py:105 src/youtube_browser/browser.py:691
+msgid "No items on this page. Load more to continue."
 msgstr ""
 
 #: src/gui/search_dialog.py:20 src/youtube_music/music_panel.py:63
@@ -2347,8 +2359,8 @@ msgstr ""
 msgid "بلا فلتر"
 msgstr ""
 
-#: src/gui/search_dialog.py:79 src/youtube_browser/search_handler.py:814
-#: src/youtube_browser/search_handler.py:891
+#: src/gui/search_dialog.py:79 src/youtube_browser/search_handler.py:764
+#: src/youtube_browser/search_handler.py:839
 msgid "بث مباشر"
 msgstr ""
 
@@ -3644,11 +3656,11 @@ msgstr ""
 msgid "الانتقال إلى القناة\tctrl+shift+c"
 msgstr ""
 
-#: src/media_player/media_gui.py:275 src/youtube_browser/browser.py:157
+#: src/media_player/media_gui.py:275 src/youtube_browser/browser.py:158
 msgid "Subscribe to Channel\tCtrl+Shift+A"
 msgstr ""
 
-#: src/media_player/media_gui.py:277 src/youtube_browser/browser.py:160
+#: src/media_player/media_gui.py:277 src/youtube_browser/browser.py:161
 msgid "Play Live Broadcast\tCtrl+Shift+J"
 msgstr ""
 
@@ -3713,11 +3725,11 @@ msgstr ""
 msgid "تم تخطي مقطع SponsorBlock"
 msgstr ""
 
-#: src/media_player/media_gui.py:981 src/youtube_browser/search_handler.py:302
-#: src/youtube_browser/search_handler.py:541
-#: src/youtube_browser/search_handler.py:549
-#: src/youtube_browser/search_handler.py:818
-#: src/youtube_browser/search_handler.py:826
+#: src/media_player/media_gui.py:981 src/youtube_browser/search_handler.py:334
+#: src/youtube_browser/search_handler.py:569
+#: src/youtube_browser/search_handler.py:577
+#: src/youtube_browser/search_handler.py:768
+#: src/youtube_browser/search_handler.py:776
 msgid "بواسطة"
 msgstr ""
 
@@ -4223,40 +4235,36 @@ msgstr ""
 msgid "نتائج البحث: "
 msgstr ""
 
-#: src/youtube_browser/browser.py:67
+#: src/youtube_browser/browser.py:68
 msgid "تحميل المزيد من النتائج"
 msgstr ""
 
-#: src/youtube_browser/browser.py:75
+#: src/youtube_browser/browser.py:76
 msgid "بحث... (ctrl+f)"
 msgstr ""
 
-#: src/youtube_browser/browser.py:116
+#: src/youtube_browser/browser.py:117
 msgid "خيارات"
 msgstr ""
 
-#: src/youtube_browser/browser.py:146
+#: src/youtube_browser/browser.py:147
 msgid "Add to download queue"
 msgstr ""
 
-#: src/youtube_browser/browser.py:359
+#: src/youtube_browser/browser.py:360
 msgid "جاري البحث..."
 msgstr ""
 
-#: src/youtube_browser/browser.py:390
+#: src/youtube_browser/browser.py:391
 msgid "تعذر إجراء عملية البحث بسبب وجود خلل ما في الاتصال بالشبكة."
 msgstr ""
 
-#: src/youtube_browser/browser.py:409
+#: src/youtube_browser/browser.py:412
 msgid "اكتمل البحث"
 msgstr ""
 
-#: src/youtube_browser/browser.py:674
-msgid "لم يتمكن البرنامج من تحميل المزيد من النتائج."
-msgstr ""
-
-#: src/youtube_browser/browser.py:676 src/youtube_browser/browser.py:684
-msgid "لم يتمكن البرنامج من تحميل المزيد من النتائج"
+#: src/youtube_browser/browser.py:706
+msgid "تم تحميل المزيد من نتائج البحث"
 msgstr ""
 
 #: src/youtube_browser/search_handler.py:84 src/youtube_music/views.py:24
@@ -4287,44 +4295,48 @@ msgstr ""
 msgid "القنوات"
 msgstr ""
 
-#: src/youtube_browser/search_handler.py:402
+#: src/youtube_browser/search_handler.py:203
+msgid "تعذر تحميل المزيد"
+msgstr ""
+
+#: src/youtube_browser/search_handler.py:435
 msgid "yt-dlp is not installed"
 msgstr ""
 
-#: src/youtube_browser/search_handler.py:457
+#: src/youtube_browser/search_handler.py:485
 #, python-brace-format
 msgid "القناة: {}"
 msgstr ""
 
-#: src/youtube_browser/search_handler.py:458
+#: src/youtube_browser/search_handler.py:486
 #, python-brace-format
 msgid "الرابط: {}"
 msgstr ""
 
-#: src/youtube_browser/search_handler.py:461
+#: src/youtube_browser/search_handler.py:489
 #, python-brace-format
 msgid "عدد المشتركين: {}"
 msgstr ""
 
-#: src/youtube_browser/search_handler.py:462
+#: src/youtube_browser/search_handler.py:490
 #, python-brace-format
 msgid "عدد المشاهدات: {}"
 msgstr ""
 
-#: src/youtube_browser/search_handler.py:463
+#: src/youtube_browser/search_handler.py:491
 #, python-brace-format
 msgid "الوصف: {}"
 msgstr ""
 
-#: src/youtube_browser/search_handler.py:550
-#: src/youtube_browser/search_handler.py:827
-#: src/youtube_browser/search_handler.py:833
+#: src/youtube_browser/search_handler.py:578
+#: src/youtube_browser/search_handler.py:777
+#: src/youtube_browser/search_handler.py:783
 #, python-brace-format
 msgid "تحتوي على {} من الفيديوهات"
 msgstr ""
 
-#: src/youtube_browser/search_handler.py:601
-#: src/youtube_browser/search_handler.py:889
+#: src/youtube_browser/search_handler.py:625
+#: src/youtube_browser/search_handler.py:837
 #, python-brace-format
 msgid "عدد المشاهدات {}"
 msgstr ""
