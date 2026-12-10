@@ -1,5 +1,9 @@
+import importlib.util
 import os
+import shutil
 import sys
+import zipfile
+from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
@@ -170,20 +174,22 @@ def test_windows_mpv_raises_informative_error_on_load_failure(tmp_path, monkeypa
         mpv_backend._load_mpv()
 
 
-def test_pe_machine_and_imports_read_bundled_libmpv():
-    from pathlib import Path
+@pytest.fixture(scope="module")
+def bundled_libmpv(tmp_path_factory):
+    source = Path(__file__).resolve().parents[1] / "src" / "libmpv-2.dll.zip"
+    folder = tmp_path_factory.mktemp("bundled-mpv")
+    shutil.copyfile(source, folder / source.name)
+    libmpv = runtime_dlls.prepare_bundled_mpv(folder)
+    assert libmpv is not None
+    return libmpv
 
-    libmpv = Path(__file__).resolve().parents[1] / "src" / "libmpv-2.dll"
-    if not libmpv.is_file():
-        pytest.skip("libmpv-2.dll not bundled in this checkout")
 
-    assert runtime_dlls.pe_machine(libmpv) == runtime_dlls.IMAGE_FILE_MACHINE_AMD64
-    imported = {name.lower() for name in runtime_dlls.pe_imported_dlls(libmpv)}
-    assert imported, "failed to parse libmpv import table"
-    # The x64 shared build dynamically links the FFmpeg runtime, so avcodec must
-    # appear in its import table (the previous static build embedded FFmpeg and
-    # instead imported vulkan-1.dll).
-    assert "avcodec-63.dll" in imported
+def test_pe_machine_and_imports_read_bundled_libmpv(bundled_libmpv):
+    assert (
+        runtime_dlls.pe_machine(bundled_libmpv) == runtime_dlls.IMAGE_FILE_MACHINE_AMD64
+    )
+    imported = {name.lower() for name in runtime_dlls.pe_imported_dlls(bundled_libmpv)}
+    assert {"avcodec-63.dll", "avformat-63.dll", "avutil-61.dll"} <= imported
 
 
 def test_pe_machine_returns_none_for_non_pe(tmp_path):
@@ -198,17 +204,11 @@ def test_pe_machine_returns_none_for_non_pe(tmp_path):
     assert runtime_dlls.pe_imported_dlls(empty) == []
 
 
-def test_no_wrong_architecture_libmpv_dependencies_are_bundled():
-    from pathlib import Path
-
+def test_no_wrong_architecture_libmpv_dependencies_are_bundled(bundled_libmpv):
     src = Path(__file__).resolve().parents[1] / "src"
-    libmpv = src / "libmpv-2.dll"
-    if not libmpv.is_file():
-        pytest.skip("libmpv-2.dll not bundled in this checkout")
-
-    host = runtime_dlls.pe_machine(libmpv)
+    host = runtime_dlls.pe_machine(bundled_libmpv)
     assert host is not None
-    imported = {name.lower() for name in runtime_dlls.pe_imported_dlls(libmpv)}
+    imported = {name.lower() for name in runtime_dlls.pe_imported_dlls(bundled_libmpv)}
     assert imported, "failed to parse libmpv import table"
 
     mismatched = []
@@ -223,8 +223,6 @@ def test_no_wrong_architecture_libmpv_dependencies_are_bundled():
 
 
 def test_diagnose_dependencies_flags_architecture_mismatch(tmp_path, monkeypatch):
-    from pathlib import Path
-
     internal = tmp_path / "_internal"
     internal.mkdir()
     libmpv = internal / "libmpv-2.dll"
@@ -253,15 +251,31 @@ def test_diagnose_dependencies_flags_architecture_mismatch(tmp_path, monkeypatch
     )
 
 
-def test_validate_package_layout_requires_ffmpeg_dlls_on_windows(tmp_path, monkeypatch):
-    import importlib.util
-    from pathlib import Path
-
+@pytest.fixture
+def build_script():
     build_script_path = Path(__file__).resolve().parents[1] / "scripts" / "build.py"
     spec = importlib.util.spec_from_file_location("build_script", build_script_path)
     assert spec and spec.loader
     build_script = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(build_script)
+    return build_script
+
+
+def test_windows_build_refreshes_stale_mpv_dll(tmp_path, monkeypatch, build_script):
+    monkeypatch.setattr(build_script, "SRC_DIR", tmp_path)
+    monkeypatch.setattr(sys, "platform", "win32")
+    dll = tmp_path / "libmpv-2.dll"
+    dll.write_bytes(b"outdated")
+    with zipfile.ZipFile(dll.with_suffix(".dll.zip"), "w") as archive:
+        archive.writestr("bin/libmpv-2.dll", b"archived")
+
+    build_script.ensure_mpv_runtime()
+    assert dll.read_bytes() == b"archived"
+
+
+def test_validate_package_layout_requires_ffmpeg_dlls_on_windows(
+    tmp_path, monkeypatch, build_script
+):
 
     package_dir = tmp_path / "HexPlayer"
     internal_dir = package_dir / "_internal"

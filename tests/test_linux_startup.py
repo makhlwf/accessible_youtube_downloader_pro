@@ -4,8 +4,10 @@ import shutil
 import subprocess
 import sys
 import tomllib
+from collections.abc import Callable
 from pathlib import Path
 from textwrap import dedent
+from unittest.mock import call, patch
 
 import pytest
 
@@ -301,6 +303,29 @@ def test_rpm_spec_ensure_mpv_runtime_and_arch_detection(monkeypatch):
     build_mod.ensure_mpv_runtime()
 
 
+def _package_linux_and_check_launchers(
+    package_linux: Callable[[], None], build_dir: Path
+) -> None:
+    bin_dir = build_dir / "staging" / "usr" / "bin"
+    launchers = {
+        bin_dir / "hexplayer": "/opt/hexplayer/HexPlayer",
+        bin_dir / "hexplayer-native-host": "/opt/hexplayer/HexPlayerNativeHost",
+    }
+
+    if sys.platform == "win32":
+        with patch.object(Path, "symlink_to", autospec=True) as symlink_to:
+            package_linux()
+        assert symlink_to.call_count == len(launchers)
+        symlink_to.assert_has_calls(
+            [call(link, target) for link, target in launchers.items()], any_order=True
+        )
+        return
+
+    package_linux()
+    for link, target in launchers.items():
+        assert link.readlink() == Path(target)
+
+
 def test_rpm_spec_package_linux_flow(tmp_path, monkeypatch):
     import importlib.util
 
@@ -344,8 +369,7 @@ def test_rpm_spec_package_linux_flow(tmp_path, monkeypatch):
 
     monkeypatch.setattr(build_mod, "package_rpm", mock_package_rpm)
 
-    # Run package_linux
-    build_mod.package_linux()
+    _package_linux_and_check_launchers(build_mod.package_linux, build_dir)
 
     # Check generated files
     assert fake_rpm_path.is_file()
@@ -409,8 +433,7 @@ def test_rpm_spec_package_linux_flow_ubuntu(tmp_path, monkeypatch):
 
     monkeypatch.setattr(build_mod, "package_rpm", mock_package_rpm)
 
-    # Run package_linux
-    build_mod.package_linux()
+    _package_linux_and_check_launchers(build_mod.package_linux, build_dir)
 
     # All three artifacts should be produced with their .sha256 files
     tarball = dist_dir / f"HexPlayer-{version}-linux-x86_64.tar.xz"

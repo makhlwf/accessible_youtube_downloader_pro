@@ -1,9 +1,13 @@
 import mmap
 import os
+import shutil
 import struct
 import sys
+import zipfile
+import zlib
 from collections.abc import Iterable
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import Any
 
 _dll_directory_handles = []
@@ -25,6 +29,63 @@ def machine_name(machine: int | None) -> str:
     if not machine:
         return "unknown"
     return _MACHINE_NAMES.get(machine, hex(machine))
+
+
+def _matches_zip_member(path: Path, member: zipfile.ZipInfo) -> bool:
+    try:
+        with path.open("rb") as stream:
+            if os.fstat(stream.fileno()).st_size != member.file_size:
+                return False
+            checksum = 0
+            while chunk := stream.read(1024 * 1024):
+                checksum = zlib.crc32(chunk, checksum)
+    except FileNotFoundError:
+        return False
+    return checksum == member.CRC
+
+
+def prepare_bundled_mpv(root: Path) -> Path | None:
+    """Use the tracked archive when present, refreshing a stale extract atomically."""
+    dll = root / "libmpv-2.dll"
+    archive_path = dll.with_suffix(".dll.zip")
+    if not archive_path.is_file():
+        return dll if dll.is_file() else None
+
+    temporary_path = None
+    try:
+        with zipfile.ZipFile(archive_path) as archive:
+            member = next(
+                (
+                    member
+                    for member in archive.infolist()
+                    if Path(member.filename).name.casefold() == dll.name
+                ),
+                None,
+            )
+            if member is None:
+                raise RuntimeError("libmpv-2.dll.zip does not contain libmpv-2.dll.")
+            if _matches_zip_member(dll, member):
+                return dll
+            with (
+                archive.open(member) as source,
+                NamedTemporaryFile(dir=root, suffix=".tmp", delete=False) as target,
+            ):
+                temporary_path = Path(target.name)
+                shutil.copyfileobj(source, target)
+        try:
+            temporary_path.replace(dll)
+        except PermissionError:
+            if not _matches_zip_member(dll, member):
+                raise
+    except (OSError, zipfile.BadZipFile) as exc:
+        raise RuntimeError(
+            "Unable to extract libmpv-2.dll from bundled archive."
+        ) from exc
+    finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+
+    return dll
 
 
 def pe_machine(path: Path | str) -> int | None:
