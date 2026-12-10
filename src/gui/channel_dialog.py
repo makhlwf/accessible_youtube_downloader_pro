@@ -1,6 +1,5 @@
 import os
 import webbrowser
-from threading import Thread
 
 import wx
 
@@ -11,10 +10,10 @@ from gui.activity_dialog import LoadingDialog
 from gui.channel_actions import ChannelActions
 from gui.download_progress import DownloadProgress
 from gui.quality_selection import QualitySelectionDialog
+from gui.result_pagination import ResultPagination
 from gui.theme_handler import apply_theme
 from language_handler import _
 from media_player.media_gui import MediaGui
-from speech_client import speak
 from youtube_browser.scraper import Scraper
 from youtube_browser.search_handler import CHANNEL_TABS, ChannelTabResult
 
@@ -36,10 +35,11 @@ class ChannelDialog(wx.Dialog):
 
         self.tabNotebook = wx.Notebook(panel, -1)
         for tab, label in CHANNEL_TABS:
-            page = wx.Panel(self.tabNotebook)
+            page = wx.Panel(self.tabNotebook, style=wx.TAB_TRAVERSAL)
             pageSizer = wx.BoxSizer(wx.VERTICAL)
-            listLabel = wx.StaticText(page, -1, _("العناصر: "))
-            itemsBox = wx.ListBox(page, -1)
+            list_label = _("العناصر: ")
+            listLabel = wx.StaticText(page, -1, list_label)
+            itemsBox = wx.ListBox(page, -1, name=list_label)
             pageSizer.Add(listLabel, 0, wx.ALL, 5)
             pageSizer.Add(itemsBox, 1, wx.EXPAND | wx.ALL, 5)
             page.SetSizer(pageSizer)
@@ -49,7 +49,9 @@ class ChannelDialog(wx.Dialog):
         self.itemsBox = self.current_items_box()
 
         self.loadMoreButton = wx.Button(panel, -1, _("تحميل المزيد"))
-        self.loadMoreButton.Enabled = False
+        self.pagination = ResultPagination(
+            self, self.loadMoreButton, self.toggleActions
+        )
         subscribe_button = wx.Button(
             panel, label=_("Subscribe to Channel (Ctrl+Shift+A)")
         )
@@ -76,7 +78,6 @@ class ChannelDialog(wx.Dialog):
         panel.SetSizer(sizer)
 
         self.tabNotebook.Bind(wx.EVT_NOTEBOOK_PAGE_CHANGED, self.onTabChanged)
-        self.loadMoreButton.Bind(wx.EVT_BUTTON, self.onLoadMore)
         subscribe_button.Bind(wx.EVT_BUTTON, self.on_subscribe_to_channel)
         live_button.Bind(wx.EVT_BUTTON, self.on_play_live_broadcast)
         subscribe_id = subscribe_button.GetId()
@@ -103,6 +104,7 @@ class ChannelDialog(wx.Dialog):
             return
         self.Parent.Hide()
         self.Show()
+        self.itemsBox.SetFocus()
 
     def on_subscribe_to_channel(self, event):
         self.channel_actions.subscribe({"url": self.url, "name": self.title})
@@ -262,9 +264,10 @@ class ChannelDialog(wx.Dialog):
             self.set_result(self.results_by_tab[tab])
             return True
 
+        self.current_result = None
+        self.pagination.set_result(None, self.itemsBox, _("جاري تحميل القناة"))
         if tab != "about" and not utils.check_yt_dlp(self):
-            self.current_result = None
-            self.itemsBox.Set([_("تعذر تحميل القناة")])
+            self.pagination.set_result(None, self.itemsBox, _("تعذر تحميل القناة"))
             self.toggleActions()
             return False
 
@@ -282,13 +285,11 @@ class ChannelDialog(wx.Dialog):
             result = dialog.res
         except Exception as exc:
             utils.show_error(_("تعذر تحميل القناة"), exc, parent=self)
-            self.current_result = None
-            self.itemsBox.Set([_("تعذر تحميل القناة")])
+            self.pagination.set_result(None, self.itemsBox, _("تعذر تحميل القناة"))
             self.toggleActions()
             return False
         if result is None:
-            self.current_result = None
-            self.itemsBox.Set([_("لا توجد عناصر متاحة")])
+            self.pagination.set_result(None, self.itemsBox, _("لا توجد عناصر متاحة"))
             self.toggleActions()
             return False
 
@@ -301,17 +302,12 @@ class ChannelDialog(wx.Dialog):
     def set_result(self, result):
         self.itemsBox = self.current_items_box()
         self.current_result = result
-        titles = result.get_display_titles()
-        self.itemsBox.Set(titles or [_("لا توجد عناصر متاحة")])
         self.scraper.set_results(result)
         result.scraper = self.scraper
-        if result.count:
-            self.itemsBox.Selection = 0
-            for index in range(min(10, result.count)):
-                self.scraper.add_item(index, priority=10)
-        self.loadMoreButton.Enabled = bool(result.has_more)
+        self.pagination.set_result(result, self.itemsBox, _("لا توجد عناصر متاحة"))
+        for index in range(min(10, result.count)):
+            self.scraper.add_item(index, priority=10)
         self.toggleActions()
-        self.itemsBox.SetFocus()
 
     def current_selection(self):
         if not self.current_result or not self.current_result.count:
@@ -339,43 +335,7 @@ class ChannelDialog(wx.Dialog):
             return
         if self.current_result.get_type(selection) == "video":
             self.scraper.add_item(selection, priority=0)
-        if (
-            self.current_result.has_more
-            and selection == self.current_result.count - 1
-            and config_get("autoload")
-        ):
-            self.loadMore()
-
-    def onLoadMore(self, event):
-        self.loadMore()
-
-    def loadMore(self):
-        if not self.current_result or not self.current_result.has_more:
-            return
-        speak(_("جاري تحميل المزيد من النتائج"))
-
-        def load():
-            try:
-                loaded = self.current_result.load_more()
-                wx.CallAfter(self.onLoadMoreComplete, loaded)
-            except Exception as exc:
-                wx.CallAfter(utils.show_error, _("تعذر تحميل المزيد"), exc, self)
-
-        Thread(target=load, daemon=True).start()
-
-    def onLoadMoreComplete(self, loaded):
-        if not loaded:
-            speak(_("لا توجد عناصر إضافية"))
-            self.loadMoreButton.Enabled = False
-            return
-        self.itemsBox.Append(self.current_result.get_last_titles())
-        self.loadMoreButton.Enabled = bool(self.current_result.has_more)
-        for index in range(
-            self.current_result.count - self.current_result.new_videos,
-            self.current_result.count,
-        ):
-            self.scraper.add_item(index, priority=10)
-        speak(_("تم تحميل المزيد من نتائج البحث"))
+        self.pagination.load_at_end()
 
     def open_selected(self):
         selection = self.current_selection()
@@ -574,9 +534,6 @@ class ChannelDialog(wx.Dialog):
         self.playButton.Label = _("فتح") if is_collection else _("تشغيل")
         self.playButton.Enabled = has_selection and not is_info
         self.downloadButton.Enabled = can_download
-        self.loadMoreButton.Enabled = bool(
-            self.current_result and self.current_result.has_more
-        )
         self.contextMenu.Enable(self.videoPlayItemId, is_video)
         self.contextMenu.Enable(self.audioPlayItemId, is_video)
         self.contextMenu.Enable(self.downloadId, can_download)
@@ -588,6 +545,7 @@ class ChannelDialog(wx.Dialog):
         self.contextMenu.Enable(self.downloadChannelItemId, has_channel)
 
     def back(self):
+        self.pagination.close()
         self.Parent.Show()
         self.Destroy()
 
@@ -595,4 +553,5 @@ class ChannelDialog(wx.Dialog):
         if event.KeyCode == wx.WXK_ESCAPE:
             self.back()
         else:
+            self.pagination.on_key(event)
             event.Skip()

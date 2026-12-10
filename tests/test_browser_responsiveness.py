@@ -23,6 +23,7 @@ def browser(monkeypatch):
     instance.scraper = Mock()
     instance.searchResults = wx.ListBox(instance)
     instance.loadMoreButton = wx.Button(instance)
+    instance.loadMoreButton.Enabled = True
     instance.favCheck = wx.CheckBox(instance)
     instance.toggleControls = Mock()
     instance.on_search_complete = Mock()
@@ -89,6 +90,7 @@ def test_repeated_load_more_has_only_one_request_and_preserves_selection(browser
         get_last_titles=lambda: ["second"],
         count=2,
         new_videos=1,
+        has_more=False,
     )
     browser.searchResults.Set(["first"])
     browser.searchResults.SetSelection(0)
@@ -96,13 +98,14 @@ def test_repeated_load_more_has_only_one_request_and_preserves_selection(browser
         browser.loadMore()
     assert len(browser.submissions) == 1
     assert browser._loading_more
-    assert not browser.loadMoreButton.Enabled
+    assert browser.loadMoreButton.Enabled
     browser.submissions[0].set_result(True)
     deliver(browser.callbacks)
     assert not browser._loading_more
     assert browser.searchResults.Items == ["first", "second"]
     assert browser.searchResults.Selection == 0
     browser.searchResults.SetFocus.assert_not_called()
+    assert not browser.loadMoreButton.Enabled
 
 
 def test_old_page_response_cannot_append_to_new_search(browser):
@@ -124,7 +127,10 @@ def test_pagination_failure_allows_retry_on_gui_thread(browser):
     deliver(browser.callbacks)
     assert not browser._loading_more
     assert browser.loadMoreButton.Enabled
-    browser_module.utils.show_error.assert_called_once()
+    browser_module.speak.assert_called_with(
+        browser_module._("Could not load more items. Use Load more to retry."),
+        interrupt=True,
+    )
     browser.loadMore()
     assert len(browser.submissions) == 2
 
@@ -138,6 +144,20 @@ def test_no_more_pages_does_not_repeat_requests(browser):
         browser.loadMore()
     assert len(browser.submissions) == 1
     assert not browser.loadMoreButton.Enabled
+
+
+def test_empty_page_does_not_end_search_if_continuation_remains(browser):
+    browser.search = SimpleNamespace(load_more=AsyncMock(), has_more=True, new_videos=0)
+    browser.searchResults.Set(["first"])
+    browser.searchResults.SetSelection(0)
+    browser.loadMore()
+    browser.submissions[0].set_result(True)
+    deliver(browser.callbacks)
+    assert browser.loadMoreButton.Enabled
+    assert browser.searchResults.Items == ["first"]
+    assert browser.searchResults.Selection == 0
+    browser.loadMore()
+    assert len(browser.submissions) == 2
 
 
 def test_queued_completion_after_close_is_ignored(browser):
@@ -163,4 +183,7 @@ def test_background_submit_failure_is_reported_without_leaking_coroutine(
     browser.search = SimpleNamespace(load_more=AsyncMock())
     browser.loadMore()
     assert not browser._loading_more
-    browser_module.utils.show_error.assert_called_once()
+    browser_module.speak.assert_called_with(
+        browser_module._("Could not load more items. Use Load more to retry."),
+        interrupt=True,
+    )
