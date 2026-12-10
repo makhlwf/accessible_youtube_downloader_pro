@@ -160,6 +160,21 @@ def test_empty_page_does_not_end_search_if_continuation_remains(browser):
     assert len(browser.submissions) == 2
 
 
+def test_end_pages_search_when_autoload_is_off(browser, monkeypatch):
+    monkeypatch.setattr(browser_module, "config_get", lambda key: False)
+    browser.search = SimpleNamespace(load_more=AsyncMock())
+    browser.searchResults.Set(["first", "second"])
+    browser.searchResults.SetSelection(0)
+    browser.searchResults.SetFocus()
+    event = Mock(KeyCode=wx.WXK_END)
+    event.HasAnyModifiers.return_value = False
+
+    browser.onHook(event)
+
+    event.Skip.assert_called_once()
+    assert len(browser.submissions) == 1
+
+
 def test_queued_completion_after_close_is_ignored(browser):
     browser.searchAction()
     browser.submissions[0].set_result(Mock())

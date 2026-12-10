@@ -60,7 +60,14 @@ class ResultPagination:
             and self._box is not None
             and self._box.HasFocus()
         ):
-            self.load_at_end()
+            if (
+                event.KeyCode == wx.WXK_END
+                and self._result is not None
+                and self._result.has_more
+            ):
+                self.load_more()
+            else:
+                self.load_at_end()
 
     def load_more(self):
         result = self._result

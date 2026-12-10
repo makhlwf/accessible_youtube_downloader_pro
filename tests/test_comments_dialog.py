@@ -1,5 +1,8 @@
 from unittest.mock import MagicMock
 
+import pytest
+import wx
+
 from gui.comments_dialog import CommentReplyDialog, CommentsDialog, format_comment_item
 
 
@@ -64,6 +67,54 @@ def test_update_comments_disabled_comments_hides_controls(monkeypatch):
     dialog.commentsList.Set.assert_called_once_with(["التعليقات معطلة لهذا الفيديو"])
     assert spoken == ["التعليقات معطلة لهذا الفيديو"]
     assert dialog.comments == []
+
+
+@pytest.mark.parametrize("reply_token", [None, "reply-token"])
+def test_end_loads_comments_or_replies_and_preserves_selection(
+    monkeypatch, reply_token
+):
+    dialog = CommentsDialog.__new__(CommentsDialog)
+    wx.Dialog.__init__(dialog, None)
+    dialog.video_url = "https://www.youtube.com/watch?v=abc"
+    dialog.reply_token = reply_token
+    dialog.parent_comment_id = "comment-id"
+    dialog.loading = False
+    dialog.continuation = "next"
+    first_page = [{"content": "First"}, {"content": "Last loaded"}]
+    dialog.comments = first_page.copy()
+    dialog.commentsList = wx.ListBox(
+        dialog, choices=[format_comment_item(comment) for comment in first_page]
+    )
+    dialog.commentsList.SetSelection(1)
+    dialog.commentsList.SetFocus()
+    dialog.loadMoreButton = wx.Button(dialog)
+    dialog.commentTextCtrl = None
+    dialog.update_timestamp_buttons = MagicMock()
+    worker = MagicMock()
+    fetch = MagicMock(return_value={"comments": [{"content": "Older"}]})
+    monkeypatch.setattr("gui.comments_dialog.Thread", worker)
+    monkeypatch.setattr("gui.comments_dialog.speak", MagicMock())
+    endpoint = "get_comment_replies" if reply_token else "get_video_comments"
+    monkeypatch.setattr(f"gui.comments_dialog.utils.{endpoint}", fetch)
+    event = MagicMock()
+    event.GetKeyCode.return_value = wx.WXK_END
+    event.HasAnyModifiers.return_value = False
+
+    dialog.onCharHook(event)
+    worker.call_args.kwargs["target"]()
+
+    if reply_token:
+        fetch.assert_called_once_with(
+            reply_token, "next", video_url=dialog.video_url, parent_id="comment-id"
+        )
+    else:
+        fetch.assert_called_once_with(dialog.video_url, "next")
+    event.Skip.assert_called_once()
+    assert dialog.commentsList.Items[-1] == format_comment_item({"content": "Older"})
+    assert dialog.commentsList.GetSelection() == 1
+    assert dialog.commentsList.HasFocus()
+    dialog.commentsList.SetFocus.assert_called_once()
+    dialog.update_timestamp_buttons.assert_not_called()
 
 
 def test_update_vote_result_updates_comment_and_list(monkeypatch):

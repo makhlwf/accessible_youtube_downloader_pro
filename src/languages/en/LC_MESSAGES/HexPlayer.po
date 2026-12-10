@@ -5546,3 +5546,12 @@ msgstr "Could not load more items. Use Load more to retry."
 msgid "No items on this page. Load more to continue."
 msgstr "No items on this page. Load more to continue."
 
+msgid ""
+"YouTube could not sign in with the selected cookie file. "
+"Showing local watch history. To see your YouTube history, "
+"select a fresh cookie export from a browser signed in to YouTube."
+msgstr ""
+"YouTube could not sign in with the selected cookie file. "
+"Showing local watch history. To see your YouTube history, "
+"select a fresh cookie export from a browser signed in to YouTube."
+

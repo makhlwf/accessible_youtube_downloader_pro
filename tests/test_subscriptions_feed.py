@@ -145,12 +145,20 @@ def test_feed_preserves_chronological_service_order_and_published_text(feed):
     assert dialog.loadMoreButton.IsEnabled()
 
 
-def test_load_more_deduplicates_and_preserves_selection_and_focus(feed):
+@pytest.mark.parametrize("use_end", [False, True])
+def test_load_more_deduplicates_and_preserves_selection_and_focus(feed, use_end):
     dialog, thread, _ = feed
     apply(dialog, [video(3), video(2)], "next")
     dialog.videosList.SetSelection(1)
-    dialog.loadMoreButton.SetFocus()
-    dialog.load_feed(True)
+    if use_end:
+        dialog.videosList.SetFocus()
+        event = MagicMock(KeyCode=wx.WXK_END)
+        event.HasAnyModifiers.return_value = False
+        dialog.on_key(event)
+        event.Skip.assert_called_once()
+    else:
+        dialog.loadMoreButton.SetFocus()
+        dialog.load_feed(True)
     assert dialog.videosList.HasFocus()
     assert not dialog.loadMoreButton.IsEnabled()
     with (

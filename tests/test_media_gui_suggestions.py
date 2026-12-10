@@ -646,7 +646,8 @@ def test_suggestions_list_double_click(wx_app):
         frame.Destroy()
 
 
-def test_load_more_suggestions_button_triggers_thread(wx_app):
+@pytest.mark.parametrize("use_end", [False, True])
+def test_load_more_suggestions_shares_the_mix_request_lock(wx_app, use_end):
     with (
         patch("media_player.media_gui.Player"),
         patch("media_player.media_gui.Thread") as mock_thread,
@@ -658,8 +659,46 @@ def test_load_more_suggestions_button_triggers_thread(wx_app):
             url="https://www.youtube.com/watch?v=dummy123",
             can_download=True,
         )
+        mock_thread.reset_mock()
+        frame.suggestions_continuation = "next"
+        frame.mix_mode = True
+        frame.results = [{"id": "current"}]
+        if use_end:
+            event = MagicMock()
+            event.GetKeyCode.return_value = wx.WXK_END
+            event.HasAnyModifiers.return_value = False
+            frame.on_suggestions_char_hook(event)
+            event.Skip.assert_called_once()
+        else:
+            frame.on_load_more_suggestions()
+        frame._fetch_more_mix()
         frame.on_load_more_suggestions()
-        mock_thread.assert_called()
+        mock_thread.assert_called_once_with(
+            target=frame._fetch_suggestions, args=(True,), daemon=True
+        )
+        frame.Destroy()
+
+
+def test_suggestions_refresh_in_a_worker_waits_for_the_previous_page(wx_app):
+    with (
+        patch("media_player.media_gui.Player"),
+        patch("media_player.media_gui.Thread"),
+    ):
+        frame = MediaGui(
+            parent=None,
+            title="Test",
+            stream=MagicMock(url="http://fake.stream"),
+            url="https://www.youtube.com/watch?v=dummy123",
+        )
+        frame._suggestions_lock = MagicMock()
+        frame._suggestions_lock.acquire.side_effect = lambda *, blocking: blocking
+        with (
+            patch("media_player.media_gui.wx.IsMainThread", return_value=False),
+            patch.object(frame, "_fetch_suggestions") as fetch,
+        ):
+            frame.fetch_suggestions()
+            frame._suggestions_lock.acquire.assert_called_once_with(blocking=True)
+            fetch.assert_called_once_with(False)
         frame.Destroy()
 
 

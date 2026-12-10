@@ -1,3 +1,4 @@
+import logging
 from threading import Thread
 
 import wx
@@ -7,6 +8,8 @@ from gui.theme_handler import apply_theme
 from language_handler import _
 from media_player.timecodes import extract_timecodes
 from speech_client import speak
+
+logger = logging.getLogger(__name__)
 
 
 def format_comment_item(comment):
@@ -169,12 +172,12 @@ class CommentsDialog(wx.Dialog):
         self.loading = False
         self.posting = False
 
-        panel = wx.Panel(self)
+        panel = wx.Panel(self, style=wx.TAB_TRAVERSAL)
         label_text = _("الردود:") if self.reply_token else _("التعليقات:")
         if self.source_title and not self.reply_token:
             label_text = _("تعليقات {}:").format(self.source_title)
         self.label = wx.StaticText(panel, -1, label_text)
-        self.commentsList = wx.ListBox(panel, -1)
+        self.commentsList = wx.ListBox(panel, -1, name=label_text)
         self.timestampsPanel = wx.Panel(panel)
         self.timestampsSizer = wx.BoxSizer(wx.HORIZONTAL)
         self.timestampsPanel.SetSizer(self.timestampsSizer)
@@ -231,34 +234,43 @@ class CommentsDialog(wx.Dialog):
         self.Show()
 
     def load_comments(self, load_more=False):
-        if self.loading:
+        if self.loading or (load_more and not self.continuation):
             return
         self.loading = True
+        continuation = self.continuation if load_more else None
         if not load_more:
             self.commentsList.Set([_("جاري تحميل التعليقات...")])
-            speak(_("جاري تحميل التعليقات"))
+            speak(_("جاري تحميل التعليقات"), interrupt=True)
         else:
-            speak(_("جاري تحميل المزيد من التعليقات"))
+            speak(_("جاري تحميل المزيد من التعليقات"), interrupt=True)
 
         def _load():
-            if self.reply_token:
-                data = utils.get_comment_replies(
-                    self.reply_token,
-                    self.continuation if load_more else None,
-                    video_url=self.video_url,
-                    parent_id=self.parent_comment_id,
-                )
-            else:
-                data = utils.get_video_comments(
-                    self.video_url, self.continuation if load_more else None
-                )
+            try:
+                if self.reply_token:
+                    data = utils.get_comment_replies(
+                        self.reply_token,
+                        continuation,
+                        video_url=self.video_url,
+                        parent_id=self.parent_comment_id,
+                    )
+                else:
+                    data = utils.get_video_comments(self.video_url, continuation)
+            except Exception:
+                logger.exception("Unable to load comments")
+                data = None
             wx.CallAfter(self.update_comments, data, load_more)
 
         Thread(target=_load, daemon=True).start()
 
     def update_comments(self, data, load_more=False):
+        if not self:
+            return
         self.loading = False
+        if load_more and (not isinstance(data, dict) or data.get("error")):
+            speak(_("تعذر تحميل المزيد"), interrupt=True)
+            return
         if isinstance(data, dict) and data.get("is_disabled"):
+            self.continuation = None
             if self.commentLabel:
                 self.commentLabel.Hide()
             if self.commentTextCtrl:
@@ -275,37 +287,38 @@ class CommentsDialog(wx.Dialog):
         new_comments = data.get("comments", []) if isinstance(data, dict) else []
         self.continuation = data.get("continuation") if isinstance(data, dict) else None
 
+        had_comments = bool(self.comments)
         if load_more:
             self.comments.extend(new_comments)
         else:
             self.comments = new_comments
 
-        if self.comments:
-            self.commentsList.Set(
-                [format_comment_item(comment) for comment in self.comments]
-            )
-            self.commentsList.SetSelection(0)
+        titles = [format_comment_item(comment) for comment in new_comments]
+        if load_more and had_comments:
+            if titles:
+                self.commentsList.Append(titles)
         else:
-            message = (
-                _("لا توجد ردود متاحة")
-                if self.reply_token
-                else _("لا توجد تعليقات متاحة")
-            )
-            self.commentsList.Set([message])
-        self.update_timestamp_buttons()
+            if titles:
+                self.commentsList.Set(titles)
+                self.commentsList.SetSelection(0)
+            else:
+                self.commentsList.Set(
+                    [
+                        _("لا توجد ردود متاحة")
+                        if self.reply_token
+                        else _("لا توجد تعليقات متاحة")
+                    ]
+                )
+            self.update_timestamp_buttons()
 
-        if self.continuation:
-            self.loadMoreButton.Show()
-        else:
-            self.loadMoreButton.Hide()
-
+        if not load_more or self.loadMoreButton.HasFocus():
+            self.commentsList.SetFocus()
+        self.loadMoreButton.Show(bool(self.continuation))
         self.Layout()
-        self.commentsList.SetFocus()
-        speak(_("تم تحميل التعليقات"))
+        speak(_("تم تحميل التعليقات"), interrupt=True)
 
     def onLoadMore(self, event):
-        if self.continuation:
-            self.load_comments(load_more=True)
+        self.load_comments(load_more=True)
 
     def onPostComment(self, event=None):
         if self.reply_token or not self.commentTextCtrl or self.posting:
@@ -591,4 +604,10 @@ class CommentsDialog(wx.Dialog):
         if key == wx.WXK_RETURN and focused == self.commentsList:
             self.onActivateComment()
             return
+        if (
+            key == wx.WXK_END
+            and focused == self.commentsList
+            and not event.HasAnyModifiers()
+        ):
+            self.load_comments(load_more=True)
         event.Skip()

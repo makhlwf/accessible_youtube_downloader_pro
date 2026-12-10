@@ -289,6 +289,7 @@ def test_get_watch_history_returns_local_history_without_cookies(monkeypatch):
 def test_get_watch_history_falls_back_to_local_on_cookie_error(monkeypatch):
     deno_calls = []
     cookie_calls = []
+    local_pages = []
     monkeypatch.setattr(
         youtube_feeds,
         "ensure_deno_installed",
@@ -301,27 +302,27 @@ def test_get_watch_history_falls_back_to_local_on_cookie_error(monkeypatch):
     )
     monkeypatch.setattr(youtube_feeds, "config_get", lambda key: "cookies.txt")
     monkeypatch.setattr(youtube_feeds.os.path, "exists", lambda path: True)
+    monkeypatch.setattr(youtube_feeds, "_", lambda message: message)
     monkeypatch.setattr(
         youtube_feeds.deno_service,
         "send_command",
-        lambda command, params: {"error": "Not logged in"},
-    )
-    monkeypatch.setattr(
-        youtube_feeds,
-        "_local_watch_history_response",
-        lambda continuation=None, error=None: {
-            "videos": [{"title": "Fallback Video"}],
-            "continuation": None,
-            "source": "local",
-        },
+        lambda command, params: {"error": "Not logged in with provided cookies"},
     )
 
-    result = utils.get_watch_history()
+    def get_local_page(limit, offset):
+        local_pages.append((limit, offset))
+        return [{"title": "Fallback Video"}]
+
+    monkeypatch.setattr(youtube_feeds.WatchHistory, "get_page", get_local_page)
+
+    result = utils.get_watch_history(continuation="50")
 
     assert len(deno_calls) == 1
     assert len(cookie_calls) == 1
+    assert local_pages == [(51, 0)]
     assert result["videos"][0]["title"] == "Fallback Video"
     assert result["source"] == "local"
+    assert "YouTube could not sign in with the selected cookie file." in result["error"]
 
 
 def test_update_watch_history_stores_local_history_without_cookies(monkeypatch):

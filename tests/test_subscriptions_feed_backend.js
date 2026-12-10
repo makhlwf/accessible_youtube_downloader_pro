@@ -1,5 +1,5 @@
 import { Innertube, Parser } from 'youtubei.js';
-import { handleGetSubscriptionsFeed } from '../src/service.js';
+import { handleGetSubscribedChannels, handleGetSubscriptionsFeed } from '../src/service.js';
 
 // Same offline Deno.test/fake-client pattern as src/service_test.js. The Python
 // suite also runs these fixtures via Node against the installed build dependency.
@@ -91,6 +91,62 @@ function clientFor(pages) {
     } });
     return { client, calls };
 }
+
+Deno.test('subscribed channel directory uses its continuation and keeps all channel renderer types', async () => {
+    const channel = {
+        channelRenderer: {
+            channelId: 'UCfirst',
+            title: { simpleText: 'First channel' },
+            subscriberCountText: { simpleText: '@first' },
+            videoCountText: { simpleText: '20 subscribers' }
+        }
+    };
+    const gridChannel = {
+        gridChannelRenderer: {
+            channelId: 'UCsecond',
+            title: { simpleText: 'Second channel' },
+            subscriberCountText: { simpleText: '30 subscribers' }
+        }
+    };
+    const modern = lockup('UCthird', '', 'CHANNEL');
+    modern.lockupViewModel.metadata.lockupMetadataViewModel.metadata.contentMetadataViewModel
+        .metadataRows[0].metadataParts[0].text.content = '40 subscribers';
+    const pages = [
+        { contents: { sectionListRenderer: { contents: [{ itemSectionRenderer: {
+            contents: [{ shelfRenderer: { content: { expandedShelfContentsRenderer: {
+                items: [channel, more('channels-next')]
+            } } } }]
+        } }] } }, header: more('unrelated-header') },
+        continuation([gridChannel, modern, lockup(ids[0]), more('channels-last', true)]),
+        continuation([modern])
+    ];
+    const calls = [];
+    const client = {
+        session: { logged_in: true },
+        actions: { execute: async (endpoint, payload) => {
+            calls.push({ endpoint, payload });
+            return { data: pages.shift() };
+        } }
+    };
+
+    const first = await handleGetSubscribedChannels(cookieParams, client);
+    const next = await handleGetSubscribedChannels({ ...cookieParams, continuationToken: first.continuation }, client);
+    const last = await handleGetSubscribedChannels({ ...cookieParams, continuationToken: next.continuation }, client);
+
+    assertEquals(first.channels, [{
+        id: 'UCfirst', name: 'First channel', subscribers: '20 subscribers',
+        url: 'https://www.youtube.com/channel/UCfirst'
+    }]);
+    assertEquals(next.channels.map(channel => [channel.id, channel.subscribers]), [
+        ['UCsecond', '30 subscribers'], ['UCthird', '40 subscribers']
+    ]);
+    assertEquals(last.continuation, null);
+    assertEquals(calls, [
+        { endpoint: '/browse', payload: { browseId: 'FEchannels' } },
+        { endpoint: '/browse', payload: { continuation: 'channels-next' } },
+        { endpoint: '/browse', payload: { continuation: 'channels-last' } }
+    ]);
+});
 
 Deno.test('subscriptions preserve mixed renderer chronology, publication text and body token', async () => {
     const { client, calls } = clientFor([initial([

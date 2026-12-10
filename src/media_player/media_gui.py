@@ -1,7 +1,7 @@
 import logging
 import time
 import webbrowser
-from threading import Thread
+from threading import Lock, Thread
 
 import wx
 
@@ -95,7 +95,6 @@ class MediaGui(wx.Frame):
         self.mix_mode = mix_mode
         self.playlist_mode = playlist_mode
         self.mix_playlist_id = mix_playlist_id
-        self._fetching_more_mix = False
         self.current_index = 0
         if start_index is not None:
             try:
@@ -158,7 +157,7 @@ class MediaGui(wx.Frame):
         ]
         self.suggestions_data = []
         self.suggestions_continuation = None
-        self._loading_suggestions = False
+        self._suggestions_lock = Lock()
 
         self.suggestions_list = wx.ListBox(
             self, -1, name="suggestions_list", style=wx.LB_SINGLE
@@ -982,10 +981,23 @@ class MediaGui(wx.Frame):
         return ", ".join(p for p in parts if p)
 
     def fetch_suggestions(self, load_more=False):
-        if getattr(self, "_loading_suggestions", False):
+        target_url = self.url
+        # A track refresh in a worker waits until the current page is applied.
+        wait_for_page = not load_more and not wx.IsMainThread()
+        if not self._suggestions_lock.acquire(blocking=wait_for_page):
             return
-        self._loading_suggestions = True
+        if self._closing or (not self.mix_mode and self.url != target_url):
+            self._suggestions_lock.release()
+            return
+        self._fetch_suggestions(load_more)
+
+    def _fetch_suggestions(self, load_more):
         try:
+            if self._closing:
+                return
+            continuation = self.suggestions_continuation if load_more else None
+            if load_more and not continuation:
+                return
             if not load_more and not self.suggestions_data:
 
                 def _set_placeholder():
@@ -1002,7 +1014,6 @@ class MediaGui(wx.Frame):
                     wx.CallAfter(_set_placeholder)
 
             target_url = self.url
-            continuation = self.suggestions_continuation if load_more else None
             if getattr(self, "mix_mode", False):
                 seed = None
                 if load_more and isinstance(self.results, list) and self.results:
@@ -1047,15 +1058,24 @@ class MediaGui(wx.Frame):
                             ]
                         else:
                             videos_to_add = videos
+                        had_suggestions = bool(self.suggestions_data)
                         self.suggestions_data.extend(videos_to_add)
                         new_titles = [
                             self._format_suggestion_display(v) for v in videos_to_add
                         ]
-                        current_sel = self.suggestions_list.GetSelection()
                         if new_titles:
-                            self.suggestions_list.Append(new_titles)
-                        if current_sel != wx.NOT_FOUND:
-                            self.suggestions_list.SetSelection(current_sel)
+                            if had_suggestions:
+                                self.suggestions_list.Append(new_titles)
+                            else:
+                                self.suggestions_list.Set(new_titles)
+                                self.suggestions_list.SetSelection(0)
+                        if self.IsShown():
+                            speak(
+                                _("More items loaded: {count}.").format(
+                                    count=len(new_titles)
+                                ),
+                                interrupt=True,
+                            )
                     else:
                         self.suggestions_data = list(videos)
                         if is_mix:
@@ -1077,11 +1097,7 @@ class MediaGui(wx.Frame):
                         ):
                             self.suggestions_list.SetSelection(self.current_index)
 
-                    if not self.IsFullScreen():
-                        self.load_more_suggestions_btn.Show(
-                            self.suggestions_continuation is not None
-                        )
-                        self.Layout()
+                    self._update_suggestions_load_more()
                 except Exception:
                     logger.debug("Could not update suggestions list UI", exc_info=True)
 
@@ -1094,10 +1110,21 @@ class MediaGui(wx.Frame):
                     return
                 if not self.suggestions_data:
                     self.suggestions_list.Set([_("تعذر تحميل الاقتراحات")])
+                if load_more and self.IsShown():
+                    speak(_("تعذر تحميل المزيد"), interrupt=True)
 
             wx.CallAfter(_set_error)
         finally:
-            self._loading_suggestions = False
+            wx.CallAfter(self._suggestions_lock.release)
+
+    def _update_suggestions_load_more(self):
+        if self.IsFullScreen():
+            return
+        has_more = bool(self.suggestions_continuation)
+        if not has_more and self.load_more_suggestions_btn.HasFocus():
+            self.suggestions_list.SetFocus()
+        self.load_more_suggestions_btn.Show(has_more)
+        self.Layout()
 
     def fetch_like_count(self, *, refresh_rating=True):
         url = self.url
@@ -1511,9 +1538,14 @@ class MediaGui(wx.Frame):
             self.suggestions_list.SetSelection(0)
 
     def on_load_more_suggestions(self, event=None):
-        Thread(
-            target=lambda: self.fetch_suggestions(load_more=True), daemon=True
-        ).start()
+        if (
+            self._closing
+            or not self.suggestions_continuation
+            or not self._suggestions_lock.acquire(blocking=False)
+        ):
+            return
+        speak(_("جاري تحميل المزيد من النتائج"), interrupt=True)
+        Thread(target=self._fetch_suggestions, args=(True,), daemon=True).start()
 
     def on_activate_suggestion(self, audio_mode=False, index=None):
         if index is None:
@@ -1690,6 +1722,8 @@ class MediaGui(wx.Frame):
         if self._is_context_menu_key(event):
             self.on_suggestions_context_menu(event)
             return
+        if key_code == wx.WXK_END and not event.HasAnyModifiers():
+            self.on_load_more_suggestions()
         event.Skip()
 
     def on_suggestions_key_down(self, event):
@@ -2441,29 +2475,27 @@ class MediaGui(wx.Frame):
 
     def _fetch_more_mix(self):
         if (
-            getattr(self, "_fetching_more_mix", False)
-            or not getattr(self, "mix_mode", False)
+            not getattr(self, "mix_mode", False)
             or not isinstance(self.results, list)
             or not self.results
+            or not self._suggestions_lock.acquire(blocking=False)
         ):
             return
-        self._fetching_more_mix = True
+        results = self.results
+        continuation = self.suggestions_continuation
 
         def _task():
             try:
-                last_id = self.results[-1].get("id")
                 res = utils.get_mix(
                     self.mix_playlist_id,
-                    video_id=last_id,
-                    continuation=self.suggestions_continuation,
+                    video_id=results[-1].get("id"),
+                    continuation=continuation,
                 )
                 more = res.get("videos") or []
                 new_continuation = res.get("continuation")
                 if not self._closing:
                     existing_ids = {
-                        item.get("id")
-                        for item in self.results
-                        if isinstance(item, dict)
+                        item.get("id") for item in results if isinstance(item, dict)
                     }
                     new_items = [
                         v
@@ -2472,26 +2504,29 @@ class MediaGui(wx.Frame):
                     ]
 
                     def _apply():
-                        if not self or getattr(self, "_closing", False):
+                        if not self or self._closing or results is not self.results:
                             return
                         self.suggestions_continuation = new_continuation
-                        if not new_items:
-                            return
-                        self.results.extend(new_items)
-                        try:
-                            self.suggestions_list.Append(
-                                [self._format_suggestion_display(v) for v in new_items]
-                            )
-                        except Exception:
-                            logger.debug(
-                                "Could not append mix items to panel", exc_info=True
-                            )
+                        if new_items:
+                            results.extend(new_items)
+                            try:
+                                self.suggestions_list.Append(
+                                    [
+                                        self._format_suggestion_display(v)
+                                        for v in new_items
+                                    ]
+                                )
+                            except Exception:
+                                logger.debug(
+                                    "Could not append mix items to panel", exc_info=True
+                                )
+                        self._update_suggestions_load_more()
 
                     wx.CallAfter(_apply)
             except Exception as e:
                 logger.debug(f"Failed to fetch more mix items: {e}")
             finally:
-                self._fetching_more_mix = False
+                wx.CallAfter(self._suggestions_lock.release)
 
         Thread(target=_task, daemon=True).start()
 

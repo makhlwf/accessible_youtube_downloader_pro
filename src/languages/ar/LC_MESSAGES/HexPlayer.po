@@ -5353,3 +5353,11 @@ msgstr "تعذر تحميل المزيد من العناصر. استخدم زر 
 msgid "No items on this page. Load more to continue."
 msgstr "لا توجد عناصر في هذه الصفحة. استخدم زر تحميل المزيد للمتابعة."
 
+msgid ""
+"YouTube could not sign in with the selected cookie file. "
+"Showing local watch history. To see your YouTube history, "
+"select a fresh cookie export from a browser signed in to YouTube."
+msgstr ""
+"تعذّر تسجيل الدخول إلى يوتيوب باستخدام ملف الكوكيز المحدد. يتم عرض سجل المشاهدة المحلي. "
+"لعرض سجل يوتيوب، اختر ملف كوكيز جديدًا من متصفح مسجّل الدخول إلى يوتيوب."
+

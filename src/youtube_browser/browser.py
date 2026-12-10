@@ -525,7 +525,10 @@ class YoutubeBrowser(wx.Frame):
                 and not event.HasAnyModifiers()
                 and self.searchResults.HasFocus()
             ):
-                self._autoload_more()
+                if event.KeyCode == wx.WXK_END:
+                    self.loadMore()
+                else:
+                    self._autoload_more()
             event.Skip()
 
     def _selected_channel(self):

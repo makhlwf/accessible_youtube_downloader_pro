@@ -1,3 +1,4 @@
+import logging
 import webbrowser
 from threading import Thread
 
@@ -15,6 +16,8 @@ from speech_client import speak
 from youtube_browser.scraper import Scraper
 from youtube_browser.search_handler import SimpleResult
 
+logger = logging.getLogger(__name__)
+
 
 class HistoryDialog(wx.Frame):
     def __init__(self, parent):
@@ -22,10 +25,11 @@ class HistoryDialog(wx.Frame):
         self.Centre()
         self.SetSize(wx.DisplaySize())
         self.Maximize(True)
-        self.panel = wx.Panel(self)
+        self.panel = wx.Panel(self, style=wx.TAB_TRAVERSAL)
         self.scraper = Scraper(owner=self)
-        lbl = wx.StaticText(self.panel, -1, _("الفيديوهات التي شاهدتها مؤخرًا: "))
-        self.historyList = wx.ListBox(self.panel, -1)
+        list_label = _("الفيديوهات التي شاهدتها مؤخرًا: ")
+        lbl = wx.StaticText(self.panel, -1, list_label)
+        self.historyList = wx.ListBox(self.panel, -1, name=list_label)
         self.loadMoreButton = wx.Button(self.panel, -1, _("تحميل المزيد من السجل"))
         self.loadMoreButton.Hide()
 
@@ -71,11 +75,14 @@ class HistoryDialog(wx.Frame):
         self.Bind(
             wx.EVT_LISTBOX_DCLICK, lambda event: self.playAudio(), self.historyList
         )
+        self.historyList.Bind(wx.EVT_CHAR_HOOK, self.onHistoryKeyDown)
         self.historyList.Bind(wx.EVT_LISTBOX, self.onListBox)
         self.Bind(wx.EVT_CLOSE, self.onClose)
 
         self.history_data = []
         self.continuation = None
+        self._local_history = False
+        self._loading_history = False
         self.favorites = Favorite()
 
         self.load_history()
@@ -83,70 +90,90 @@ class HistoryDialog(wx.Frame):
         self.Parent.Hide()
 
     def load_history(self, load_more=False):
+        if self._loading_history or (load_more and not self.continuation):
+            return
+
+        self._loading_history = True
+        continuation = self.continuation if load_more else None
+        local = load_more and self._local_history
         if not load_more:
             self.historyList.Set([_("جاري تحميل السجل... يرجى الانتظار")])
-            speak(_("جاري تحميل السجل..."))
+            speak(_("جاري تحميل السجل..."), interrupt=True)
         else:
-            speak(_("جاري تحميل المزيد من السجل"))
+            speak(_("جاري تحميل المزيد من السجل"), interrupt=True)
 
         def _load():
-            data = utils.get_watch_history(
-                self.continuation if load_more else None, parent=self
-            )
+            try:
+                data = utils.get_watch_history(continuation, parent=self, local=local)
+            except Exception:
+                logger.exception("Unable to load watch history")
+                data = {"error": _("حدث خطأ أثناء التحميل")}
             wx.CallAfter(self._update_history, data, load_more)
 
         Thread(target=_load, daemon=True).start()
 
     def _update_history(self, data, load_more=False):
-        if isinstance(data, dict) and data.get("error"):
-            err_msg = data["error"]
+        if not self or self.IsBeingDeleted():
+            return
+        self._loading_history = False
+
+        if not isinstance(data, dict):
+            data = {}
+        if err_msg := data.get("error"):
+            speak(err_msg, interrupt=True)
+            if load_more and "videos" not in data:
+                return
             wx.MessageBox(
                 err_msg,
                 _("تنبيه"),
                 style=wx.OK | wx.ICON_WARNING,
                 parent=self,
             )
-            speak(err_msg)
 
-        new_videos = data.get("videos", []) if isinstance(data, dict) else []
-        self.continuation = data.get("continuation") if isinstance(data, dict) else None
+        new_videos = data.get("videos", [])
+        self.continuation = data.get("continuation")
+        is_local = data.get("source") == "local"
+        load_more = load_more and is_local == self._local_history
+        self._local_history = is_local
 
         old_count = len(self.history_data)
         if load_more:
             self.history_data.extend(new_videos)
         else:
             self.history_data = new_videos
-            self.historyList.Clear()
 
         self.history_results = SimpleResult(self.history_data)
         self.history_results.scraper = self.scraper
         self.scraper.set_results(self.history_results)
 
-        titles = [f"{item['title']} - {item['author']}" for item in self.history_data]
-        self.historyList.Set(titles)
-
-        if self.continuation:
-            self.loadMoreButton.Show()
+        titles = [f"{item['title']} - {item['author']}" for item in new_videos]
+        if load_more and old_count:
+            if titles:
+                self.historyList.Append(titles)
         else:
-            self.loadMoreButton.Hide()
+            self.historyList.Set(titles or [_("لا يوجد سجل مشاهدة متاح")])
 
-        if not self.history_data:
-            self.historyList.Set([_("لا يوجد سجل مشاهدة متاح")])
-
+        if not load_more or self.loadMoreButton.HasFocus():
+            self.historyList.SetFocus()
+        self.loadMoreButton.Show(bool(self.continuation))
         self.Layout()
-        self.historyList.SetFocus()
         if load_more:
-            speak(_("تم تحميل المزيد من السجل"))
+            speak(_("تم تحميل المزيد من السجل"), interrupt=True)
             for i in range(old_count, self.history_results.count):
                 self.scraper.add_item(i, priority=10)
         else:
-            speak(_("تم تحميل السجل"))
+            speak(_("تم تحميل السجل"), interrupt=True)
             for i in range(min(10, self.history_results.count)):
                 self.scraper.add_item(i, priority=10)
         self.toggleFavorite()
 
     def onLoadMore(self, event):
         self.load_history(True)
+
+    def onHistoryKeyDown(self, event):
+        if event.GetKeyCode() == wx.WXK_END and not event.HasAnyModifiers():
+            self.load_history(load_more=True)
+        event.Skip()
 
     def playVideo(self, audio_mode=False):
         selection = self.historyList.GetSelection()
