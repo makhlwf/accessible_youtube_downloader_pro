@@ -171,17 +171,22 @@ class SubscriptionsFeed(wx.Frame):
         self.results = SimpleResult(self.videos)
         self.results.scraper = self.scraper
         self.scraper.set_results(self.results)
-        self.videosList.Set([self._video_label(video) for video in self.videos])
-        if self.videos:
-            index = next(
-                (
-                    i
-                    for i, video in enumerate(self.videos)
-                    if video["id"] == selected_id
-                ),
-                0,
-            )
-            self.videosList.SetSelection(index)
+        titles = [self._video_label(video) for video in self.videos[old_count:]]
+        if load_more and old_count:
+            if titles:
+                self.videosList.Append(titles)
+        else:
+            self.videosList.Set(titles)
+            if self.videos:
+                index = next(
+                    (
+                        i
+                        for i, video in enumerate(self.videos)
+                        if video["id"] == selected_id
+                    ),
+                    0,
+                )
+                self.videosList.SetSelection(index)
         self._update_controls()
         if not self.videos:
             message = (
@@ -263,6 +268,12 @@ class SubscriptionsFeed(wx.Frame):
         ):
             self.play(audio_mode=not event.ControlDown())
         else:
+            if (
+                event.KeyCode == wx.WXK_END
+                and not event.HasAnyModifiers()
+                and self.videosList.HasFocus()
+            ):
+                self.load_feed(load_more=True)
             # Native buttons handle Space/Enter and containers handle Tab/Shift+Tab.
             event.Skip()
 

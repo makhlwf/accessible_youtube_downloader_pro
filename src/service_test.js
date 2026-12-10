@@ -4,6 +4,7 @@ import {
     extractLikeInfo,
     handleGetShortsFeed,
     handleGetSubscribedChannels,
+    handleGetWatchHistory,
     handleLikeComment,
     handleLikeInteraction,
     handleReplyComment,
@@ -344,6 +345,52 @@ Deno.test('channel subscription reports a missing or rejected login', async () =
             interact: { subscribe: async () => { throw new Error('Request failed with status code 401'); } }
         }
     }), authRequired);
+});
+
+Deno.test('Watch history recognizes a signed-out response on either page', async () => {
+    const requests = [];
+    const client = {
+        session: { logged_in: true },
+        actions: {
+            execute: async (endpoint, payload) => {
+                requests.push({ endpoint, payload });
+                return {
+                    data: {
+                        responseContext: { mainAppWebResponseContext: { loggedOut: true } }
+                    }
+                };
+            }
+        }
+    };
+
+    for (const params of [{}, { continuationToken: 'next' }]) {
+        const error = await handleGetWatchHistory(params, client).then(
+            () => null, reason => reason.message
+        );
+        assertEquals(error, 'Not logged in with provided cookies');
+    }
+    assertEquals(requests, [
+        { endpoint: '/browse', payload: { browseId: 'FEhistory' } },
+        { endpoint: '/browse', payload: { continuation: 'next' } }
+    ]);
+});
+
+Deno.test('Watch history accepts a signed-in account with no entries', async () => {
+    const client = {
+        session: { logged_in: true },
+        actions: {
+            execute: async () => ({
+                data: {
+                    responseContext: { mainAppWebResponseContext: { loggedOut: false } },
+                    contents: { itemSectionRenderer: {
+                        contents: [{ messageRenderer: { text: { simpleText: 'Empty history' } } }]
+                    } }
+                }
+            })
+        }
+    };
+
+    assertEquals(await handleGetWatchHistory({}, client), { videos: [], continuation: null });
 });
 
 Deno.test('handleUpdateWatchHistory throws error if videoId or cookies path is missing', async () => {

@@ -2,6 +2,8 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import MagicMock, call
 
+import wx
+
 from app_runtime import ipc as app_ipc
 from gui import home_screen
 
@@ -66,6 +68,29 @@ def test_home_feed_placeholder_does_not_dispatch_playback_or_prefetch():
 
     home.home_feed_results.get_stream.assert_not_called()
     home.scraper.add_item.assert_not_called()
+
+
+def test_end_appends_home_feed_items_below_the_selection(monkeypatch):
+    monkeypatch.setattr(home_screen, "speak", MagicMock())
+    home = MagicMock()
+    home.home_feed_data = [{"title": "First", "author": "Channel"}]
+    home.home_feed_list = wx.ListBox(None, choices=["First - Channel"])
+    home.home_feed_list.SetSelection(0)
+    home.home_feed_list.SetFocus()
+    home.load_more_home_button.HasFocus.return_value = False
+    event = MagicMock(KeyCode=wx.WXK_END)
+    event.HasAnyModifiers.return_value = False
+
+    home_screen.HomeScreen.on_home_feed_hook(home, event)
+    home_screen.HomeScreen._update_home_feed(
+        home, {"videos": [{"title": "Older", "author": "Channel"}]}, load_more=True
+    )
+
+    home.load_home_feed.assert_called_once_with(load_more=True)
+    event.Skip.assert_called_once()
+    assert home.home_feed_list.Items == ["First - Channel", "Older - Channel"]
+    assert home.home_feed_list.GetSelection() == 0
+    home.home_feed_list.SetFocus.assert_called_once()
 
 
 def test_failed_mix_playback_leaves_home_visible(monkeypatch):

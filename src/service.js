@@ -1,4 +1,4 @@
-import { Innertube, UniversalCache, YTNodes, YT } from 'youtubei.js';
+import { Innertube, Parser, UniversalCache, YTNodes, YT } from 'youtubei.js';
 
 /**
  * Reads text content from a file across different JS runtimes (txiki.js, Deno, Node).
@@ -629,22 +629,23 @@ function isHistoryLive(video) {
     return timeStatus?.style === 'LIVE';
 }
 
-async function handleGetWatchHistory(params) {
-    if (!params.cookiesPath) {
+async function handleGetWatchHistory(params, client = null) {
+    if (!client && !params.cookiesPath) {
         throw new Error("Cookies path is required");
     }
-    const yt = await getYT(params.cookiesPath, params.location);
+    const yt = client || await getYT(params.cookiesPath, params.location);
     if (!yt.session.logged_in) {
         throw new Error("Not logged in with provided cookies");
     }
 
-    let feed;
-    if (params.continuationToken) {
-        const response = await yt.actions.execute('/browse', { continuation: params.continuationToken });
-        feed = new YT.History(yt.actions, response);
-    } else {
-        feed = await yt.getHistory();
+    const request = params.continuationToken
+        ? { continuation: params.continuationToken }
+        : { browseId: 'FEhistory' };
+    const response = await yt.actions.execute('/browse', request);
+    if (response.data?.responseContext?.mainAppWebResponseContext?.loggedOut === true) {
+        throw new Error("Not logged in with provided cookies");
     }
+    const feed = new YT.History(yt.actions, response);
 
     const processedVideos = [];
     if (feed.videos && feed.videos.length > 0) {
@@ -1090,9 +1091,7 @@ function subscriptionsPublishedTime(video) {
  * Feed.videos uses Memo.getType(), which groups by type (Video before LockupView)
  * and loses chronology on mixed pages. Never sort localized publication text.
  */
-function subscriptionsPageResponse(page) {
-    const videos = [];
-    const seen = new Set();
+function visitSubscriptionPageItems(page, visitItem) {
     let continuation = null;
     let hasBody = false;
     const containers = new Set([
@@ -1154,6 +1153,22 @@ function subscriptionsPageResponse(page) {
             }
             return;
         }
+        visitItem(node);
+    };
+
+    visit(page?.contents);
+    visit(page?.continuation_contents);
+    visit(page?.on_response_received_actions);
+    visit(page?.on_response_received_commands);
+    visit(page?.on_response_received_endpoints);
+    if (!hasBody) throw new Error('Invalid subscriptions response');
+    return continuation;
+}
+
+function subscriptionsPageResponse(page) {
+    const videos = [];
+    const seen = new Set();
+    const continuation = visitSubscriptionPageItems(page, (node) => {
         const isLockup = node.type === 'LockupView';
         if (!isLockup && !['Video', 'GridVideo', 'CompactVideo'].includes(node.type)) return;
         if (isLockup && !['VIDEO', 'MOVIE'].includes(node.content_type)) return;
@@ -1183,14 +1198,7 @@ function subscriptionsPageResponse(page) {
         } catch {
             // A malformed entry must not discard otherwise usable page entries.
         }
-    };
-
-    visit(page?.contents);
-    visit(page?.continuation_contents);
-    visit(page?.on_response_received_actions);
-    visit(page?.on_response_received_commands);
-    visit(page?.on_response_received_endpoints);
-    if (!hasBody) throw new Error('Invalid subscriptions response');
+    });
     return { videos, continuation };
 }
 
@@ -1224,84 +1232,53 @@ async function handleGetSubscriptionsFeed(params, client = null) {
     }
 }
 
-async function handleGetSubscribedChannels(params) {
+async function handleGetSubscribedChannels(params, client = null) {
     if (!params.cookiesPath) {
         throw new Error("Cookies path is required for subscriptions");
     }
-    const yt = await getYT(params.cookiesPath, params.location);
-    if (!yt.session.logged_in) {
-        throw new Error("Not logged in with provided cookies");
-    }
-
+    const token = params.continuationToken;
+    const signedOut = "Not logged in with provided cookies";
     const channels = [];
     const seen = new Set();
 
-    const push = (id, name, subscribers) => {
-        if (!id || !name) return;
-        if (seen.has(id)) return;
-        seen.add(id);
-        const url = String(id).startsWith('@')
-            ? `https://www.youtube.com/${id}`
-            : `https://www.youtube.com/channel/${id}`;
-        channels.push({ id, name, subscribers: subscribers || '', url });
-    };
-
-    const extractFromFeed = (feed) => {
-        if (!feed) return;
-        // Classic responses carry GridChannel renderers.
-        const gridChannels = feed.memo?.getType ? feed.memo.getType(YTNodes.GridChannel) : [];
-        for (const c of gridChannels) {
-            push(c.id || c.author?.id, textValue(c.author?.name), textValue(c.subscribers));
+    try {
+        if (token != null && (typeof token !== 'string' || !token.trim())) {
+            throw new Error('Invalid continuation');
         }
+        const yt = client || await getYT(params.cookiesPath, params.location);
+        if (yt.session?.logged_in !== true) throw new Error(signedOut);
+        const request = token ? { continuation: token } : { browseId: 'FEchannels' };
+        const { data } = await yt.actions.execute('/browse', request);
+        if (data?.responseContext?.mainAppWebResponseContext?.loggedOut === true) {
+            throw new Error(signedOut);
+        }
+        const continuation = visitSubscriptionPageItems(Parser.parseResponse(data), (node) => {
+            const isLockup = node.type === 'LockupView' && node.content_type === 'CHANNEL';
+            if (!isLockup && !['GridChannel', 'Channel'].includes(node.type)) return;
+            const id = isLockup ? node.content_id : node.id || node.author?.id;
+            const name = textValue(isLockup ? node.metadata?.title : node.author?.name || node.title);
+            if (typeof id !== 'string' || !id || !name || seen.has(id)) return;
 
-        // Direct channel renderers if present
-        if (YTNodes.Channel) {
-            const direct = feed.memo?.getType ? feed.memo.getType(YTNodes.Channel) : [];
-            for (const c of direct) {
-                push(c.id || c.author?.id, textValue(c.author?.name || c.title), textValue(c.subscribers || c.subscriber_count));
+            let subscribers = textValue(node.subscribers || node.subscriber_count);
+            if (isLockup) {
+                const rows = node.metadata?.metadata?.metadata_rows || [];
+                subscribers = rows.flatMap(row => row.metadata_parts || [])
+                    .map(part => textValue(part.text))
+                    .find(text => !text.startsWith('@') && /\p{Number}/u.test(text)) || '';
+            } else if (subscribers.startsWith('@')) {
+                subscribers = textValue(node.video_count);
             }
-        }
 
-        // Newer responses use lockup view models for channel entries.
-        const lockups = feed.memo?.getType ? feed.memo.getType(YTNodes.LockupView) : [];
-        for (const l of lockups) {
-            const id = l.contentId;
-            const meta = l.metadata?.lockupMetadataViewModel;
-            const name = textValue(meta?.title);
-            let subscribers = '';
-            const rows = meta?.metadata?.contentMetadataViewModel?.metadataRows || [];
-            for (const row of rows) {
-                for (const part of (row.metadataParts || [])) {
-                    const t = textValue(part?.text);
-                    if (t && /subscribers|subscribes|مشترك/i.test(t)) {
-                        subscribers = t;
-                    }
-                }
-            }
-            push(id, name, subscribers);
-        }
-    };
-
-    let feed = null;
-    if (typeof yt.getChannelsFeed === 'function') {
-        try {
-            feed = await yt.getChannelsFeed();
-            extractFromFeed(feed);
-        } catch {
-            // fallback
-        }
+            seen.add(id);
+            const url = id.startsWith('@')
+                ? `https://www.youtube.com/${id}`
+                : `https://www.youtube.com/channel/${id}`;
+            channels.push({ id, name, subscribers, url });
+        });
+        return { channels, continuation };
+    } catch (error) {
+        throw new Error(error?.message === signedOut ? signedOut : 'Unable to fetch subscribed channels');
     }
-
-    if (channels.length === 0) {
-        try {
-            feed = await yt.getSubscriptionsFeed();
-            extractFromFeed(feed);
-        } catch {
-            // ignore
-        }
-    }
-
-    return { channels };
 }
 
 async function handleGetMix(params) {
@@ -1513,6 +1490,7 @@ export {
     handleGetShortsFeed,
     handleGetSubscribedChannels,
     handleGetSubscriptionsFeed,
+    handleGetWatchHistory,
     handleLikeComment,
     handleLikeInteraction,
     handleReplyComment,

@@ -57,7 +57,10 @@ def get_home_feed(continuation=None, parent=None, *, cookies_path=None):
     return result
 
 
-def get_watch_history(continuation=None, parent=None):
+def get_watch_history(continuation=None, parent=None, *, local=False):
+    if local:
+        return _local_watch_history_response(continuation)
+
     feature_name = _("سجل المشاهدة أونلاين")
     if not ensure_deno_installed(
         parent=parent, feature_name=feature_name
@@ -78,7 +81,16 @@ def get_watch_history(continuation=None, parent=None):
     )
 
     if isinstance(result, dict) and "error" in result:
-        logger.error(f"Deno service error: {result['error']}")
+        error = result["error"]
+        logger.error("Deno watch history error: %s", error)
+        if error in ("Not logged in", "Not logged in with provided cookies"):
+            return _local_watch_history_response(
+                error=_(
+                    "YouTube could not sign in with the selected cookie file. "
+                    "Showing local watch history. To see your YouTube history, "
+                    "select a fresh cookie export from a browser signed in to YouTube."
+                ),
+            )
         return _local_watch_history_response(continuation)
 
     if result is None:
@@ -306,37 +318,35 @@ def get_subscriptions_feed(continuation=None):
         return failure
 
 
-def get_subscribed_channels(parent=None):
-    """Fetch the channels the logged-in user is subscribed to via Deno service.
-
-    Requires a valid cookies file. Returns a dict ``{"channels": [...],
-    "error": optional}`` where each channel has ``name``, ``subscribers`` and
-    ``url`` keys.
-    """
-    feature_name = _("القنوات المشترك بها")
-    result = {"channels": []}
-    if not ensure_deno_installed(parent=parent, feature_name=feature_name):
-        return result
-    if not ensure_cookies_configured(parent=parent, feature_name=feature_name):
-        return result
-
-    cookies_path = config_get("cookiespath")
+def get_subscribed_channels(parent=None, *, continuation=None, cookies_path=None):
+    """Fetch one page of channels, optionally using cookies checked by the caller."""
+    result = {"channels": [], "continuation": None}
+    if cookies_path is None:
+        feature_name = _("القنوات المشترك بها")
+        if not ensure_deno_installed(parent=parent, feature_name=feature_name):
+            return result
+        if not ensure_cookies_configured(parent=parent, feature_name=feature_name):
+            return result
+        cookies_path = config_get("cookiespath")
     try:
         response = deno_service.send_command(
             "get_subscribed_channels",
             {
                 "cookiesPath": cookies_path,
                 "location": get_windows_region(),
+                "continuationToken": continuation,
             },
         )
-        if isinstance(response, dict) and "channels" in response:
-            result["channels"] = response.get("channels") or []
-            return result
-        if isinstance(response, dict) and "error" in response:
-            logger.error(f"Failed to fetch subscribed channels: {response['error']}")
+        if isinstance(response, dict) and response.get("error"):
             result["error"] = response["error"]
             return result
-    except Exception as e:
-        logger.error(f"Error fetching subscribed channels: {e}")
-        result["error"] = str(e)
+        if isinstance(response, dict) and isinstance(response.get("channels"), list):
+            result["channels"] = response["channels"]
+            token = response.get("continuation")
+            if isinstance(token, str) and token.strip():
+                result["continuation"] = token
+            return result
+    except Exception:
+        logger.warning("Unable to fetch subscribed channels")
+    result["error"] = _("تعذر تحميل قائمة القنوات")
     return result

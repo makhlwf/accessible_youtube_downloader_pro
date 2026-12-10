@@ -516,7 +516,9 @@ class HomeScreen(wx.Frame):
             self._home_feed_request = None
             return
 
-        if not load_more:
+        if load_more:
+            speak(_("جاري تحميل المزيد من النتائج"), interrupt=True)
+        else:
             self.home_feed_continuation = None
             self.home_feed_data = []
             self.home_feed_results = None
@@ -572,34 +574,42 @@ class HomeScreen(wx.Frame):
             self.home_feed_data.extend(new_videos)
         else:
             self.home_feed_data = new_videos
-            self.home_feed_list.Clear()
 
         self.home_feed_results = SimpleResult(self.home_feed_data)
         self.home_feed_results.scraper = self.scraper
         self.scraper.set_results(self.home_feed_results)
 
-        if not self.home_feed_data:
-            titles = [
-                _(
-                    "لا توجد اقتراحات متاحة حاليًا في حسابك (قد يكون سجل المشاهدة متوقفًا في إعدادات YouTube)."
+        titles = []
+        for item in new_videos:
+            if item.get("type") == "mix":
+                titles.append(
+                    _("قائمة تشغيل مختلطة: {title}").format(title=item["title"])
                 )
-            ]
-            self.home_feed_list.Set(titles)
-            self.home_feed_list.Show(True)
-            self.load_more_home_button.Hide()
+            else:
+                titles.append(f"{item['title']} - {item['author']}")
+        if load_more and old_count:
+            if titles:
+                self.home_feed_list.Append(titles)
         else:
-            titles = []
-            for item in self.home_feed_data:
-                if item.get("type") == "mix":
-                    titles.append(
-                        _("قائمة تشغيل مختلطة: {title}").format(title=item["title"])
+            self.home_feed_list.Set(
+                titles
+                or [
+                    _(
+                        "لا توجد اقتراحات متاحة حاليًا في حسابك (قد يكون سجل المشاهدة متوقفًا في إعدادات YouTube)."
                     )
-                else:
-                    titles.append(f"{item['title']} - {item['author']}")
-            self.home_feed_list.Set(titles)
-            self.home_feed_list.Show(True)
-            self.load_more_home_button.Show(self.home_feed_continuation is not None)
+                ]
+            )
+        self.home_feed_list.Show(True)
+        has_more = bool(self.home_feed_continuation)
+        if not has_more and self.load_more_home_button.HasFocus():
+            self.home_feed_list.SetFocus()
+        self.load_more_home_button.Show(has_more)
         self.Layout()
+        if load_more:
+            speak(
+                _("More items loaded: {count}.").format(count=len(titles)),
+                interrupt=True,
+            )
 
         # Add items to scraper using the async loop. Mixes are skipped: their URL
         # carries a list=RD… id that would mis-resolve through get_playable_stream,
@@ -679,6 +689,8 @@ class HomeScreen(wx.Frame):
         if event.KeyCode == wx.WXK_RETURN:
             self.on_home_feed_play(None, audio_mode=not event.ControlDown())
         else:
+            if event.KeyCode == wx.WXK_END and not event.HasAnyModifiers():
+                self.load_home_feed(load_more=True)
             event.Skip()
 
     def on_update_deno(self, event):

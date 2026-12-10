@@ -169,3 +169,16 @@ def test_autoload_setting_does_not_disable_manual_loading(view, monkeypatch):
     assert view.button.IsEnabled()
     view.paginator.load_more()
     assert len(view.workers) == 1
+
+
+def test_end_loads_more_from_any_row_when_autoload_is_off(view, monkeypatch):
+    monkeypatch.setattr(result_pagination, "config_get", lambda key: False)
+    view.paginator.set_result(Results(["first", "second"]), view.items, "empty")
+    view.items.SetFocus()
+    key = Mock(KeyCode=wx.WXK_END)
+    key.HasAnyModifiers.return_value = False
+
+    view.paginator.on_key(key)
+
+    assert len(view.workers) == 1
+    assert view.items.Selection == 0
